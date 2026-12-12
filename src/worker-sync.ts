@@ -5,7 +5,7 @@ import type { Listing } from './types.ts';
 import { log } from './log.ts';
 import { allCriteria, classify } from './filter.ts';
 import { comparablePool, routeUrl } from './extras.ts';
-import { knownPoint } from './geo.ts';
+import { destKnown, knownPoint, type Point } from './geo.ts';
 import { ineLine, ineMedian, type InePrices } from './ine.ts';
 import { cachedNearby, nearbyLine } from './nearby.ts';
 import { cachedFlood, floodCell, floodLine } from './flood.ts';
@@ -15,7 +15,7 @@ import { score } from './score.ts';
 import { costsLine } from './costs.ts';
 import { tableRow } from './table.ts';
 import { featuresFromText, featuresList } from './adapters/text.ts';
-import type { CardDetails, Catalogue } from '../worker/index.ts';
+import type { CardDetails, Catalogue, Meta } from '../worker/index.ts';
 import type { TableCell } from '../worker/xlsx.ts';
 
 // Link to the Cloudflare Worker that answers the Telegram buttons (worker/index.ts). WORKER_URL is set by
@@ -59,7 +59,7 @@ export function buildCatalogue(store: Store, now = Date.now(), planes: Sample[] 
   }
   const pool = comparablePool(all.filter((l) => now - Date.parse(l.last_seen) < 60 * 86400_000));
   const ine = store.kvGet<InePrices>('ine:prices');
-  const school = config.school.lat !== null && config.school.lon !== null ? { lat: config.school.lat, lon: config.school.lon } : null;
+  const dest = destKnown(store);
   const catalogue: Catalogue = {};
   const cards: Record<string, CardDetails>[] = [];
   const rows: Record<string, TableCell[]>[] = [];
@@ -83,13 +83,21 @@ export function buildCatalogue(store: Store, now = Date.now(), planes: Sample[] 
     }
     (cards[n] ??= {})[gid] = {
       h: l.title, b: l.bedrooms, i: (l.images ?? (l.image ? [l.image] : [])).slice(0, 60),
-      f: factsLine(l), x: ruleBasedProsCons(l), w: c.verdict === 'manual' ? c.reasons : [], r: routeUrl(l, school),
+      f: factsLine(l), x: ruleBasedProsCons(l), w: c.verdict === 'manual' ? c.reasons : [], r: routeUrl(l, dest),
       y: s.text, e: featuresList(f), z: costsLine(l.price, l.description), v: ineLine(ine, l), o: nearbyLine(near), fz: floodLine(flood), pl: sky,
     };
     const members = all.filter((m) => m.group_id === gid && now - Date.parse(m.last_seen) < 7 * 86400_000);
-    (rows[n] ??= {})[gid] = tableRow(l, c, s, { members, prices: store.priceHistory(l.id), school, now, ine: ineMedian(ine, l), near: nearbyLine(near), flood: floodCell(flood), planes: sky });
+    (rows[n] ??= {})[gid] = tableRow(l, c, s, { members, prices: store.priceHistory(l.id), dest, now, ine: ineMedian(ine, l), near: nearbyLine(near), flood: floodCell(flood), planes: sky });
   }
   return { catalogue, cards, rows };
+}
+
+/** What the swipe app needs to know about the search: the destination and the ✅ rule in words. */
+export function appMeta(point: Point | null): Meta {
+  const d = config.destination, c = config.criteria;
+  const ok = ['лифт', ...(c.requireGarage ? ['гараж'] : []), `T${c.minBedrooms} и больше`, ...(c.minBathrooms > 1 ? [`от ${c.minBathrooms} санузлов`] : []),
+    `до ${d.to} меньше ${c.preferredCommuteMin} мин`].join(' · ');
+  return { n: d.name, to: d.to, e: d.emoji, g: point ? [point.lat, point.lon] : null, ok };
 }
 
 /**
@@ -107,7 +115,7 @@ export async function pushCatalogue(store: Store): Promise<void> {
     const list = (await (await fetch(`${api}?per_page=100`, { headers: auth })).json()) as { result?: { id: string; title: string }[] };
     const ns = list.result?.find((x) => x.title === 'hata-bot')?.id;
     if (!ns) throw new Error('worker KV namespace "hata-bot" not found (deploy the bot worker first)');
-    const pairs = [{ key: 'catalogue', value: JSON.stringify(catalogue) },
+    const pairs = [{ key: 'catalogue', value: JSON.stringify(catalogue) }, { key: 'meta', value: JSON.stringify(appMeta(destKnown(store))) },
       ...cards.map((v, n) => ({ key: `cards:${n}`, value: JSON.stringify(v) })),
       ...rows.map((v, n) => ({ key: `rows:${n}`, value: JSON.stringify(v) }))];
     const res = await fetch(`${api}/${ns}/bulk`, { method: 'PUT', headers: auth, body: JSON.stringify(pairs) });
@@ -117,6 +125,6 @@ export async function pushCatalogue(store: Store): Promise<void> {
     return;
   }
   // Without Cloudflare API access: the small index only, through the worker (no photos for the swipe app).
-  const r = await call<{ added: number }>('/sync', { catalogue, reactions });
+  const r = await call<{ added: number }>('/sync', { catalogue, meta: appMeta(destKnown(store)), reactions });
   log.info(`worker: catalogue of ${Object.keys(catalogue).length} flat(s) pushed (no photos), ${r.added} old reaction(s) copied`);
 }

@@ -196,7 +196,7 @@ export class Store {
       .map((r) => ({ chatId: r.chat_id, messageId: r.message_id }));
   }
 
-  /** Drop cached commute times (e.g. after the school location changed). */
+  /** Drop cached commute times (e.g. after the destination changed). */
   resetCommutes() {
     this.db.exec('UPDATE listings SET commute_min = NULL, commute_approx = 0');
   }

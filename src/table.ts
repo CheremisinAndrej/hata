@@ -16,7 +16,7 @@ const SOURCE_RU: Record<string, string> = { imovirtual: 'Imovirtual', idealista:
 const days = (iso: string, now: number) => Math.max(0, Math.floor((now - Date.parse(iso)) / 86400_000));
 
 
-export function tableRow(l: Listing, c: Classified, s: Score, ctx: { members: Listing[]; prices: number[]; school: Point | null; now?: number; ine?: { v: number } | null; near?: string | null; flood?: string; planes?: string | null }): TableCell[] {
+export function tableRow(l: Listing, c: Classified, s: Score, ctx: { members: Listing[]; prices: number[]; dest: Point | null; now?: number; ine?: { v: number } | null; near?: string | null; flood?: string; planes?: string | null }): TableCell[] {
   const now = ctx.now ?? Date.now();
   const f = featuresFromText(l.description);
   const local = s.local;
@@ -24,7 +24,7 @@ export function tableRow(l: Listing, c: Classified, s: Score, ctx: { members: Li
   const since = l.listed_since && !Number.isNaN(Date.parse(l.listed_since)) ? l.listed_since : l.first_seen;
   const others = ctx.members.filter((m) => m.id !== l.id).map((m) => `${SOURCE_RU[m.source] ?? m.source}: ${m.url}`);
   const verdict = c.verdict === 'match' ? 'да' : c.verdict === 'negotiate' ? 'дороже бюджета, нужен торг' : `проверить: ${c.reasons.join(', ')}`;
-  const route = routeUrl(l, ctx.school);
+  const route = routeUrl(l, ctx.dest);
   return [
     s.total, s.text,
     l.neighborhood ?? '', l.municipality ?? '', l.address ?? '',

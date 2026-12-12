@@ -58,18 +58,20 @@ export async function geocode(store: Store, query: string): Promise<Point | null
     if (/^HTTP (403|429)\b/.test(msg)) {
       nominatimBlocked = true;
       log.warn(`nominatim: blocked (${msg.slice(0, 8)}), no more geocoding in this run`);
-    } else log.warn(`geocode failed for "${query}": ${msg}`);
+    } else log.warn(`geocode failed for one address: ${msg}`); // the address itself stays out of the (public) log
     return undefined;
   }
 }
 
-export async function schoolPoint(store: Store): Promise<Point | null> {
-  if (config.school.lat !== null && config.school.lon !== null) return { lat: config.school.lat, lon: config.school.lon };
-  for (const q of [config.school.address, 'Estrada de Alfragide, Amadora', 'PaRK International School Alfragide']) {
-    const p = await geocode(store, q);
-    if (p) return p;
-  }
-  return null;
+/** The destination as far as it is known without asking anyone: the settings, else an earlier geocoding of its address. */
+export function destKnown(store: Store): Point | null {
+  const d = config.destination;
+  return d.lat !== null && d.lon !== null ? { lat: d.lat, lon: d.lon } : store.kvGet<Point | null>(`geo:${d.address.toLowerCase()}`) ?? null;
+}
+
+export async function destPoint(store: Store): Promise<Point | null> {
+  if (config.destination.lat !== null && config.destination.lon !== null) return { lat: config.destination.lat, lon: config.destination.lon };
+  return (await geocode(store, config.destination.address)) ?? null;
 }
 
 /** Next weekday 08:15 Europe/Lisbon as RFC3339 (Lisbon is UTC+0 in winter, UTC+1 in summer). */

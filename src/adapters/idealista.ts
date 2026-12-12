@@ -3,7 +3,7 @@ import { log } from '../log.ts';
 import type { Adapter, Condition, RawListing } from '../types.ts';
 
 // Official idealista Search API (https://developers.idealista.com). Needs an approved key + secret.
-// One search per day around the school, newest first; a monthly quota guard keeps us inside the plan.
+// One search per day around the destination, newest first; a monthly quota guard keeps us inside the plan.
 const API = 'https://api.idealista.com';
 const MONTHLY_QUOTA = Number(process.env.IDEALISTA_MONTHLY_QUOTA ?? 90);
 const RADIUS_M = Number(process.env.IDEALISTA_RADIUS_M ?? 9000);
@@ -73,14 +73,14 @@ export const idealista: Adapter = {
       log.warn(`idealista: monthly quota guard reached (${used}/${MONTHLY_QUOTA}), skipping`);
       return [];
     }
-    const school = kvGet<{ lat: number; lon: number }>(`geo:${config.school.address.toLowerCase()}`)
-      ?? (config.school.lat !== null ? { lat: config.school.lat, lon: config.school.lon! } : null);
-    if (!school) throw new Error('school coordinates unknown yet (set SCHOOL_LAT/SCHOOL_LON or run once)');
+    const dest = kvGet<{ lat: number; lon: number }>(`geo:${config.destination.address.toLowerCase()}`)
+      ?? (config.destination.lat !== null ? { lat: config.destination.lat, lon: config.destination.lon! } : null);
+    if (!dest) throw new Error('destination coordinates unknown yet (set destination.lat/lon in the settings, or run once to geocode the address)');
 
     const t = await token(process.env.IDEALISTA_API_KEY!, process.env.IDEALISTA_API_SECRET!);
     const params = new URLSearchParams({
-      operation: 'sale', propertyType: 'homes', center: `${school.lat},${school.lon}`, distance: String(RADIUS_M),
-      maxPrice: String(config.criteria.maxPriceNegotiable), bedrooms: '3,4', // API: 4 means 4 or more
+      operation: 'sale', propertyType: 'homes', center: `${dest.lat},${dest.lon}`, distance: String(RADIUS_M),
+      maxPrice: String(config.criteria.maxPriceNegotiable), bedrooms: [0, 1, 2, 3, 4].filter((n) => n >= Math.min(4, config.criteria.minBedrooms)).join(','), // API: 4 means 4 or more
       maxItems: '50', numPage: '1', order: 'publicationDate', sort: 'desc', language: 'pt',
     });
     const res = await fetch(`${API}/3.5/pt/search`, {

@@ -21,7 +21,7 @@ export function score(l: Listing, pool: Listing[], f: Features = featuresFromTex
     // Full marks 60k under budget, nothing at the negotiable ceiling.
     ['цена', l.price === null ? 10 : lerp(c.maxPriceNegotiable - l.price, 0, c.maxPriceNegotiable - (c.maxPrice - 60_000), 25), 25],
     ['дорога', l.commute_min === null ? 10 : lerp(c.hardCommuteMin - l.commute_min, 0, c.hardCommuteMin - 10, 25), 25],
-    ['площадь', l.area_m2 === null ? 5 : l.area_m2 < c.minAreaM2 ? 0 : 3 + lerp(l.area_m2, c.minAreaM2, 130, 12), 15],
+    ['площадь', l.area_m2 === null ? 5 : l.area_m2 < c.minAreaM2 ? 0 : 3 + lerp(l.area_m2, c.minAreaM2, c.minAreaM2 + 40, 12), 15],
     // €/m² against the local median: 20% cheaper = full marks, 20% dearer = nothing.
     ['€/м² к району', !local || !l.price_per_m2 ? 7 : lerp((local.m - l.price_per_m2) / local.m, -0.2, 0.2, 15), 15],
     ['состояние', CONDITION[l.condition ?? 'unknown'], 10],

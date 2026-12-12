@@ -23,12 +23,18 @@ export interface Env { KV: KV; TELEGRAM_BOT_TOKEN: string; TELEGRAM_CHAT_ID: str
  * last seen, posts [chat, message], verdict, n = the 'cards:<n>' / 'rows:<n>' chunk holding its swipe-card
  * details and spreadsheet row, q = rating 0-100 (src/score.ts).
  */
+/**
+ * The monitor's search settings as the swipe app shows them (key 'meta'): destination name, "до <to>", its map
+ * emoji and point, and the ✅ rule in words.
+ */
+export interface Meta { n: string; to: string; e: string; g: [number, number] | null; ok: string }
+
 export interface CatalogueItem {
   t: string; u: string; p: number | null; a: number | null; c: number | null; s: string; m: [string, number][];
   k?: string; n?: number; q?: number;
   /** Coordinates for the map: [lat, lon]; ga = 1 when only the neighbourhood is known. */
   g?: [number, number]; ga?: 1;
-  /** ok = 1: lift, garage, T3+, 2+ bathrooms and under 20 min to school (the "✅ всё подходит" filter). */
+  /** ok = 1: lift, garage, T3+, 2+ bathrooms and under 20 min to the destination (the "✅ всё подходит" filter). */
   ok?: 1;
 }
 export type Catalogue = Record<string, CatalogueItem>;
@@ -132,7 +138,7 @@ export function matchText(x: CatalogueItem | undefined, superLike: boolean): str
   return `💞 <b>Совпадение!</b>${superLike ? ' 🌟' : ''} Вам обоим нравится:\n<a href="${esc(x.u)}">${esc(x.t)}</a>\n${esc(facts)}\n\nЗвоним? Статус, заметку и время просмотра можно поставить в «🏠 Свайпы» → «⭐ Избранное».`;
 }
 
-/** 👍 (or 🌟) flats still on sale (seen by the monitor in the last 3 days), closest to school first. */
+/** 👍 (or 🌟) flats still on sale (seen by the monitor in the last 3 days), closest to the destination first. */
 export function favouritesText(liked: Set<string>, cat: Catalogue, now = Date.now(), kind: 'like' | 'super' = 'like'): string {
   const [icon, title] = kind === 'super' ? ['🌟', 'Суперлайки'] : ['⭐', 'Избранное'];
   const items = [...liked].map((g) => cat[g]).filter((x): x is CatalogueItem => Boolean(x));
@@ -241,7 +247,7 @@ export async function favouritesTable(kv: KV, people: Record<string, string>, no
 /** Flats pushed before the spreadsheet existed: the basics from the catalogue. */
 function basicRow(x: CatalogueItem): TableCell[] {
   const v: Record<string, TableCell> = {
-    'Баллы из 100': x.q ?? null, Район: x.t, Цена: x.p, 'Площадь, м²': x.a, 'До школы, мин': x.c === null ? null : Math.round(x.c),
+    'Баллы из 100': x.q ?? null, Район: x.t, Цена: x.p, 'Площадь, м²': x.a, 'Дорога, мин': x.c === null ? null : Math.round(x.c),
     Объявление: { u: x.u, t: 'открыть' },
   };
   return TABLE_COLS.map((c) => v[c.h] ?? null);
@@ -370,7 +376,7 @@ export type Card = CatalogueItem & CardDetails & { id: string; me?: Kind; ot?: K
 
 /**
  * The cards this user has not judged yet: on sale, not hidden by anyone, not already 👍/👎 by this user.
- * Matching flats first, then "check manually"; closest to school first.
+ * Matching flats first, then "check manually"; closest to the destination first.
  */
 export function deck(cat: Catalogue, reactions: { kind: Kind; chat: string; gid: string }[], user: string, now = Date.now()): Card[] {
   const hidden = new Set(reactions.filter((r) => r.kind === 'hide').map((r) => r.gid));
@@ -407,6 +413,7 @@ async function appApi(req: Request, env: Env, path: string): Promise<Response> {
   const user = await verifyInitData(body.initData ?? '', env.TELEGRAM_BOT_TOKEN);
   if (!user || !chatIds(env).includes(user)) return json({ error: 'not allowed' }, 403);
   if (path === '/api/deck') {
+    const meta = ((await env.KV.get('meta', 'json')) ?? undefined) as Meta | undefined;
     const cat = ((await env.KV.get('catalogue', 'json')) ?? {}) as Catalogue;
     const exclude = new Set(body.exclude ?? []);
     const fav = body.mode === 'fav';
@@ -415,7 +422,7 @@ async function appApi(req: Request, env: Env, path: string): Promise<Response> {
       .filter((c) => !exclude.has(c.id) && (!fav || !body.both || (liked(c.me) && liked(c.ot))) && (!fav || !body.ok || c.ok === 1));
     const notes = fav ? await listNotes(env.KV) : {};
     for (const c of all) if (notes[c.id]) c.nt = notes[c.id];
-    if (fav && body.slim) return json({ total: all.length, cards: all, names: await names(env), ek: env.MAPS_EMBED_KEY || undefined });
+    if (fav && body.slim) return json({ total: all.length, cards: all, names: await names(env), ek: env.MAPS_EMBED_KEY || undefined, meta });
     const at = body.first ? all.findIndex((c) => c.id === body.first) : -1;
     if (at > 0) all.unshift(...all.splice(at, 1));
     const page = all.slice(0, 20);
@@ -424,7 +431,7 @@ async function appApi(req: Request, env: Env, path: string): Promise<Response> {
       chunks.set(n, ((await env.KV.get(`cards:${n}`, 'json')) ?? {}) as Record<string, CardDetails>);
     }
     const cards = page.map((c) => ({ ...c, ...(c.n !== undefined ? chunks.get(c.n)?.[c.id] : undefined) }));
-    return json({ total: all.length, cards, names: fav ? await names(env) : undefined, ek: env.MAPS_EMBED_KEY || undefined });
+    return json({ total: all.length, cards, names: fav ? await names(env) : undefined, ek: env.MAPS_EMBED_KEY || undefined, meta });
   }
   if (path === '/api/export') return json({ ok: true, rows: await sendTable(env, user) });
   if (path === '/api/cards') {
@@ -467,8 +474,9 @@ export default {
       // Taken-back pairs too (kind null), so the monitor drops them from its database.
       const pairs = await reactionPairs(env.KV);
       if (path === '/reactions') return json([...pairs.values()]);
-      const body = await req.json() as { catalogue?: Catalogue; reactions?: { kind: Kind; chat: string; gid: string }[] };
+      const body = await req.json() as { catalogue?: Catalogue; meta?: Meta; reactions?: { kind: Kind; chat: string; gid: string }[] };
       if (body.catalogue) await env.KV.put('catalogue', JSON.stringify(body.catalogue));
+      if (body.meta) await env.KV.put('meta', JSON.stringify(body.meta));
       // Reactions recorded before the worker existed: copy the missing ones (one write each). A pair taken
       // back here is not missing: copying it again would undo the undo.
       const have = new Set(pairs.keys());

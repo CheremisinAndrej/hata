@@ -50,13 +50,13 @@ export function historyNote(prices: number[]): string | null {
   return prices.length >= 2 ? `💶 история цены: ${prices.map(k).join(' → ')} тыс.` : null;
 }
 
-/** Google Maps driving directions from the flat to the school. */
-export function routeUrl(l: Listing, school: Point | null): string | null {
-  if (!school) return null;
+/** Google Maps driving directions from the flat to the destination. */
+export function routeUrl(l: Listing, dest: Point | null): string | null {
+  if (!dest) return null;
   const origin = l.lat !== null && l.lon !== null
     ? `${l.lat},${l.lon}`
     : [l.address, l.neighborhood, l.municipality, 'Portugal'].filter(Boolean).join(', ');
   if (!origin || origin === 'Portugal') return null;
-  const q = new URLSearchParams({ api: '1', origin, destination: `${school.lat},${school.lon}`, travelmode: 'driving' });
+  const q = new URLSearchParams({ api: '1', origin, destination: `${dest.lat},${dest.lon}`, travelmode: 'driving' });
   return `https://www.google.com/maps/dir/?${q}`;
 }

@@ -1,0 +1,16 @@
+{
+  "destination": { "name": "Test School", "to": "школы", "emoji": "🏫", "lat": 38.74, "lon": -9.22, "address": "Rua de Teste 1, Amadora, Portugal" },
+  "criteria": { "minBedrooms": 3, "minBathrooms": 2, "minAreaM2": 90, "requireGarage": true, "maxPrice": 415000, "maxPriceNegotiable": 430000, "preferredCommuteMin": 20, "hardCommuteMin": 35 },
+  "areas": ["Amadora", "Alfragide", "Buraca", "Damaia", "Reboleira", "Venteira", "Brandoa", "Falagueira", "Mina de Agua", "Encosta do Sol", "Aguas Livres",
+    "Oeiras", "Carnaxide", "Queijas", "Linda-a-Velha", "Miraflores", "Alges", "Tercena", "Barcarena", "Porto Salvo",
+    "Sintra", "Queluz", "Belas", "Massama", "Monte Abraao", "Rio de Mouro", "Mem Martins", "Algueirao", "Cacem", "Agualva",
+    "Benfica", "Carnide", "Sao Domingos de Benfica",
+    "Odivelas", "Pontinha", "Famoes", "Ramada", "Canecas", "Povoa de Santo Adriao", "Olival Basto"],
+  "searches": {
+    "imovirtual": ["lisboa/amadora", "lisboa/oeiras", "lisboa/sintra", "lisboa/lisboa", "lisboa/odivelas"],
+    "casasapo": ["amadora", "oeiras", "sintra", "lisboa", "odivelas"],
+    "trovit": ["/t3-municipio-amadora", "/t3-municipio-oeiras", "/t3-municipio-sintra", "/t3-municipio-odivelas", "/t3-benfica-lisboa", "/t4-municipio-amadora", "/t4-municipio-oeiras", "/t4-municipio-sintra"]
+  },
+  "imtJovem": true,
+  "contact": "https://example.org/hata-tests"
+}

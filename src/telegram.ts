@@ -13,7 +13,7 @@ export interface DigestItem {
   reasons: string[];
   deal?: string | null; // 🔥 below the local median €/m²
   history?: string | null; // 💶 price history
-  route?: string | null; // Google Maps directions to the school
+  route?: string | null; // Google Maps directions to the destination
 }
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -29,7 +29,7 @@ function renderItem(it: DigestItem, n: number): string {
     : '';
   const manual = it.group === 'manual' && it.reasons.length ? `\n❓ неизвестно: ${esc(it.reasons.join(', '))}` : '';
   const links = [...new Map(it.members.map((m) => [m.url, m])).values()].map((m) => `<a href="${esc(m.url)}">${esc(m.source)}</a>`);
-  if (it.route) links.push(`<a href="${esc(it.route)}">🗺 маршрут до школы</a>`);
+  if (it.route) links.push(`<a href="${esc(it.route)}">🗺 маршрут до ${esc(config.destination.to)}</a>`);
   const extra = [it.deal, it.history].filter(Boolean).map((x) => `\n${esc(x!)}`).join('');
   return `${head}${drop}${extra}\n${esc(factsLine(l))}\n${esc(it.summary)}${manual}\n🔗 ${links.join(' · ')}`;
 }
@@ -49,8 +49,8 @@ const visibleLength = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&(
 
 /** Header post, one post per flat (with its photo when known), footer post. */
 export function buildPosts(items: DigestItem[], failed: string[], date: string, hiddenManual = 0): Post[] {
-  const header = `🏠 <b>Квартиры T3 · ${esc(date)}</b>`;
-  const more = hiddenManual ? `\n…и ещё ${hiddenManual} для ручной проверки (дальше от школы), покажу в следующие дни.` : '';
+  const header = `🏠 <b>Квартиры T${config.criteria.minBedrooms}+ · ${esc(date)}</b>`;
+  const more = hiddenManual ? `\n…и ещё ${hiddenManual} для ручной проверки (дальше по дороге), покажу в следующие дни.` : '';
   const sources = failed.length ? `⚠️ Источники с ошибками: ${esc(failed.join(', '))}` : '✅ Все источники ответили';
   if (!items.length) return [{ text: `${header}\nНовых объявлений и снижений цены нет.\n\n${sources}` }];
 

@@ -28,7 +28,7 @@ jobs:
         id: check
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] && [ "${{ github.event_name }}" = "push" ]; then
-            echo "::notice::Cloudflare is not configured yet: skipping (see README, 'Мгновенные кнопки')"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+            echo "::notice::Cloudflare is not configured yet: skipping (see README, add-on A)"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
           fi
           for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID; do
             if [ -z "${!v}" ]; then echo "::error::secret $v is not set"; exit 1; fi
@@ -57,6 +57,7 @@ jobs:
             curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
               -d "{\"subdomain\":\"$sub\"}" "$CF_API/workers/subdomain" | jq -c '{success, errors}'
           fi
+          echo "::add-mask::$sub" # the account's subdomain stays out of the public logs
           echo "url=https://hata-bot.$sub.workers.dev" >> "$GITHUB_OUTPUT"
       - name: Deploy
         if: steps.check.outputs.skip != '1'

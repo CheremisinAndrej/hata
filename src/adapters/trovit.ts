@@ -1,3 +1,4 @@
+import { config } from '../config.ts';
 import * as cheerio from 'cheerio';
 import type { Adapter, RawListing } from '../types.ts';
 import { bedroomsFromT, factsFromText } from './text.ts';
@@ -5,8 +6,6 @@ import { bedroomsFromT, factsFromText } from './text.ts';
 // Trovit is a public aggregator (it also indexes listings from portals we can't read directly).
 // We only read its own result pages; outgoing links are kept as-is and never followed.
 const BASE = 'https://casa.trovit.pt';
-const SEARCHES = ['/t3-municipio-amadora', '/t3-municipio-oeiras', '/t3-municipio-sintra', '/t3-municipio-odivelas', '/t3-benfica-lisboa',
-  '/t4-municipio-amadora', '/t4-municipio-oeiras', '/t4-municipio-sintra'];
 
 /** Links go through a click tracker whose params change on every page view; keep the stable detail page. */
 export function stableLink(href: string): { url: string; id: string } {
@@ -22,12 +21,19 @@ const num = (s: string | undefined) => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
+/** The search page is per municipality: "/t3-municipio-amadora" → Amadora, "/t3-benfica-lisboa/2" → Lisboa. */
+export function municipalityOf(pageUrl: string): string | null {
+  const path = new URL(pageUrl).pathname.replace(/\/\d*$/, '');
+  const slug = path.match(/municipio-([a-z-]+)$/)?.[1] ?? path.match(/-([a-z]+)$/)?.[1];
+  return slug ? slug.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') : null;
+}
+
 export const trovit: Adapter = {
   id: 'trovit',
   name: 'Trovit',
   maxPages: 3, // 30 per page
 
-  searchUrls: () => SEARCHES.map((p) => `${BASE}${p}`),
+  searchUrls: () => config.searches.trovit.map((p) => `${BASE}${p}`),
 
   nextPageUrl(_body, url, pageNo) {
     return `${url.replace(/\/\d+$/, '')}/${pageNo + 1}`;
@@ -70,7 +76,7 @@ export const trovit: Adapter = {
         elevator: facts.elevator,
         condition: facts.condition,
         neighborhood: place ? place.replace(/\b\w/g, (c) => c.toUpperCase()) : null,
-        municipality: /amadora/.test(pageUrl) ? 'Amadora' : /oeiras/.test(pageUrl) ? 'Oeiras' : /odivelas/.test(pageUrl) ? 'Odivelas' : /lisboa/.test(pageUrl) ? 'Lisboa' : /sintra/.test(pageUrl) ? 'Sintra' : null,
+        municipality: municipalityOf(pageUrl),
         address: null,
         lat: null,
         lon: null,

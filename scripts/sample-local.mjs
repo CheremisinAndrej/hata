@@ -4,7 +4,9 @@
 import { readFile } from 'node:fs/promises';
 import * as cheerio from 'cheerio';
 
-const UA = 'HataMonitor/0.1 (+https://github.com/lahmatov/hata; personal apartment search)';
+// Identify yourself to the sites: HATA_CONTACT, or this repository on GitHub Actions.
+const CONTACT = process.env.HATA_CONTACT ?? `https://github.com/${process.env.GITHUB_REPOSITORY ?? 'your-name/hata'}`;
+const UA = `HataMonitor/0.1 (+${CONTACT}; personal apartment search)`;
 const clip = (s, n) => (s.length > n ? s.slice(0, n) + '…' : s);
 const squash = (s) => s.replace(/\s+/g, ' ').trim();
 

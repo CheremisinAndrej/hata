@@ -34,7 +34,9 @@ jobs:
           path: data/planes.jsonl
           key: planes-${{ github.run_id }}
           restore-keys: planes-
-      - run: npx tsx src/planes.ts --collect=${{ github.event.inputs.minutes || '60' }} --every=20
+      - env:
+          HATA_CONFIG: ${{ secrets.HATA_CONFIG }} # your search settings (README, "Configure"); required
+        run: npx tsx src/planes.ts --collect=${{ github.event.inputs.minutes || '60' }} --every=20
       - name: Save samples
         if: always()
         uses: actions/cache/save@v4
