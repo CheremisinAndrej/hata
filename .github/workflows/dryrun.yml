@@ -39,6 +39,7 @@ jobs:
           IMAP_USER: ${{ secrets.IMAP_USER }}
           IMAP_PASSWORD: ${{ secrets.IMAP_PASSWORD }}
           IMAP_FOLDER: ${{ secrets.IMAP_FOLDER || 'hata' }}
+          HATA_CONFIG: ${{ secrets.HATA_CONFIG }} # your search settings (README, "Configure"); required
           PHOTO_BACKFILL: '0'
         run: |
           max="${{ github.event.inputs.max_detail || '20' }}"

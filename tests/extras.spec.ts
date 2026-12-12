@@ -19,10 +19,10 @@ test.describe('deal, price history, route', () => {
     expect(historyNote([415000])).toBeNull();
   });
   test('route link uses coordinates, else the address', () => {
-    const school = { lat: 38.735766, lon: -9.226091 };
-    expect(routeUrl(mk({ lat: 38.75, lon: -9.23 }), school)).toBe(
-      'https://www.google.com/maps/dir/?api=1&origin=38.75%2C-9.23&destination=38.735766%2C-9.226091&travelmode=driving');
-    expect(routeUrl(mk({ lat: null, lon: null, address: 'Rua X 1', neighborhood: 'Alfragide', municipality: 'Amadora' }), school))
+    const dest = { lat: 38.74, lon: -9.22 };
+    expect(routeUrl(mk({ lat: 38.75, lon: -9.23 }), dest)).toBe(
+      'https://www.google.com/maps/dir/?api=1&origin=38.75%2C-9.23&destination=38.74%2C-9.22&travelmode=driving');
+    expect(routeUrl(mk({ lat: null, lon: null, address: 'Rua X 1', neighborhood: 'Alfragide', municipality: 'Amadora' }), dest))
       .toContain('origin=Rua+X+1%2C+Alfragide%2C+Amadora%2C+Portugal');
     expect(routeUrl(mk(), null)).toBeNull();
   });

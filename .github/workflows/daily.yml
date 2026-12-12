@@ -50,6 +50,7 @@ jobs:
         run: |
           if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
             sub=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r '.result.subdomain // empty')
+            [ -n "$sub" ] && echo "::add-mask::$sub"
             [ -n "$sub" ] && echo "WORKER_URL=https://hata-bot.$sub.workers.dev" >> "$GITHUB_ENV"
           fi
           true
@@ -58,6 +59,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          HATA_CONFIG: ${{ secrets.HATA_CONFIG }} # your search settings (README, "Configure"); required
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
           IDEALISTA_API_KEY: ${{ secrets.IDEALISTA_API_KEY }}

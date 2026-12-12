@@ -53,11 +53,11 @@ export function worthEnriching(l: { price: number | null; bedrooms: number | nul
 }
 
 /**
- * Everything the family asked for, strictly: lift, garage, T3 or bigger, 2+ bathrooms and under the preferred
+ * Everything asked for, strictly: lift, garage (when required), enough bedrooms and bathrooms and under the preferred
  * commute (20 min). Unknown counts as no. Drives the "✅ всё подходит" filter in the swipe app.
  */
 export function allCriteria(l: Listing): boolean {
   const c = config.criteria;
-  return l.elevator === true && l.garage === true && (l.bedrooms ?? 0) >= c.minBedrooms && (l.bathrooms ?? 0) >= c.minBathrooms
+  return l.elevator === true && (l.garage === true || !c.requireGarage) && (l.bedrooms ?? 0) >= c.minBedrooms && (l.bathrooms ?? 0) >= c.minBathrooms
     && l.commute_min !== null && l.commute_min < c.preferredCommuteMin;
 }

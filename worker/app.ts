@@ -131,8 +131,8 @@ export const APP_HTML = /* html */ `<!doctype html>
     <div class="tabs"><button data-m="all" class="on">🏠 Новые</button><button data-m="fav">⭐ Избранное</button><button data-m="rank">🏆 Рейтинг</button></div>
     <span id="left"></span>
   </header>
-  <div class="filters" id="filters"><button id="both">💞 Нравится обоим</button><button id="okf" title="Лифт, гараж, T3+, от 2 санузлов, до школы меньше 20 мин">✅ Всё подходит</button></div>
-  <div class="okhint" id="okhint">✅ = лифт · гараж · T3 и больше · от 2 санузлов · до школы меньше 20 мин. Если что-то из этого неизвестно, квартира не попадает.</div>
+  <div class="filters" id="filters"><button id="both">💞 Нравится обоим</button><button id="okf">✅ Всё подходит</button></div>
+  <div class="okhint" id="okhint"></div>
   <div id="stack"></div>
   <div id="rankwrap" style="position:relative;flex:1;min-height:0;display:none"><div id="rank"></div></div>
   <nav>
@@ -162,7 +162,7 @@ export const APP_HTML = /* html */ `<!doctype html>
   const viewed = [];            // favourites: cards passed (▶ or a swipe that keeps them), for ◀
   let favTotal = null;          // favourites in the list: set on the first page, minus 👎 in this session
   let bothOnly = false;         // 💞 filter: flats both of you liked (remembered on this phone)
-  let okOnly = false;           // ✅ filter: lift, garage, T3+, 2+ bathrooms, under 20 min to school
+  let okOnly = false;           // ✅ filter: lift, garage, T3+, 2+ bathrooms, under 20 min to the destination
   try { bothOnly = localStorage.getItem('hata.both') === '1'; okOnly = localStorage.getItem('hata.ok') === '1'; } catch (e) {}
   // Walk around: Google Street View at the flat (Maps URL, no key); approximate when only the area is known.
   const streetUrl = (g) => 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + g[0] + ',' + g[1];
@@ -237,7 +237,14 @@ export const APP_HTML = /* html */ `<!doctype html>
   }
   const money = (n) => n == null ? 'цена ?' : n.toLocaleString('ru-RU').replace(/,/g, ' ') + ' €';
   const STATUSES = { call: '📞 позвонить', called: '☎️ позвонили', viewing: '📅 просмотр', seen: '👀 посмотрели', offer: '🤝 предложение', no: '✖️ отказ' };
-  const SCHOOL = [38.735766, -9.226091];
+  // Where the commute goes and what ✅ means: the monitor's settings, sent by the worker with every deck.
+  let meta = { n: 'Точка назначения', to: 'места', e: '📍', g: null, ok: 'все ваши критерии' };
+  function applyMeta(m) {
+    if (m) meta = m;
+    $('okf').title = meta.ok;
+    $('okhint').textContent = '✅ = ' + meta.ok + '. Если что-то из этого неизвестно, квартира не попадает.';
+  }
+  applyMeta();
 
   // ---- bottom sheet (status/note, comparison, map) ----
   function sheet(title) {
@@ -318,7 +325,7 @@ export const APP_HTML = /* html */ `<!doctype html>
     const rows = [
       ['', (c) => { const w = el('div'); if (c.i && c.i[0]) { const im = el('img'); im.src = c.i[0]; w.appendChild(im); } w.appendChild(el('div', '', c.t || '')); return w; }],
       ['Баллы', (c) => c.q, 'max'], ['Цена', (c) => c.p, 'min', money], ['Площадь, м²', (c) => c.a && Math.round(c.a), 'max'],
-      ['€/м²', ppm, 'min', money], ['Спальни', (c) => c.b, 'max'], ['До школы, мин', (c) => c.c != null ? Math.round(c.c) : null, 'min'],
+      ['€/м²', ppm, 'min', money], ['Спальни', (c) => c.b, 'max'], ['До ' + meta.to + ', мин', (c) => c.c != null ? Math.round(c.c) : null, 'min'],
       ['Удобства', (c) => (c.e || []).join(', ') || '—'], ['Покупка и ипотека', (c) => c.z ? c.z.replace('💶 ', '') : '—'], ['Сделки рядом (INE)', (c) => c.v ? c.v.replace('📊 ', '') : '—'],
       ['Рядом', (c) => c.o || '—'], ['Подтопление', (c) => c.fz || '—'], ['Самолёты', (c) => c.pl || '—'], ['Факты', (c) => c.f || ''], ['Плюс / минус', (c) => c.x || ''],
       ['Кто лайкнул', (c) => whoLine(c) || '—'], ['Статус', (c) => c.nt && c.nt.s ? STATUSES[c.nt.s] : '—'], ['Заметка', (c) => (c.nt && c.nt.t) || '—'],
@@ -356,9 +363,10 @@ export const APP_HTML = /* html */ `<!doctype html>
   async function mapSheet(list) {
     const box = sheet('🗺 Избранное на карте');
     const m = el('div'); m.id = 'map'; box.appendChild(m);
-    box.appendChild(el('p', 'why', 'Нажмите на точку: карточка квартиры или 🚶 прогулка по улице (Google Street View). Цена в тыс. €. 🔵 суперлайк · 🔴 нравится обоим · 🟢 одному · серый: отказ · пунктир: адрес известен только до района · 🏫 школа'));
+    box.appendChild(el('p', 'why', 'Нажмите на точку: карточка квартиры или 🚶 прогулка по улице (Google Street View). Цена в тыс. €. 🔵 суперлайк · 🔴 нравится обоим · 🟢 одному · серый: отказ · пунктир: адрес известен только до района · ' + meta.e + ' ' + meta.n));
     try { await loadLeaflet(); } catch (e) { m.textContent = 'Карта не загрузилась, проверьте интернет'; return; }
-    const map = L.map(m).setView(SCHOOL, 12);
+    const placed = list.filter((c) => c.g);
+    const map = L.map(m).setView(meta.g || (placed[0] ? placed[0].g : [38.72, -9.14]), 12);
     // OpenStreetMap tiles; if they keep failing (the server may refuse a request), switch to Esri's street map.
     const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
     let tileErrors = 0;
@@ -368,9 +376,12 @@ export const APP_HTML = /* html */ `<!doctype html>
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
         { maxZoom: 19, attribution: 'Tiles © Esri, © OpenStreetMap' }).addTo(map);
     });
-    L.marker(SCHOOL, { icon: L.divIcon({ html: '🏫', className: '', iconSize: [24, 24] }) }).addTo(map).bindPopup('PaRK International School');
-    const pts = [SCHOOL];
-    const placed = list.filter((c) => c.g);
+    const pts = [];
+    if (meta.g) {
+      const pin = el('div'); pin.textContent = meta.n;
+      L.marker(meta.g, { icon: L.divIcon({ html: meta.e, className: '', iconSize: [24, 24] }) }).addTo(map).bindPopup(pin);
+      pts.push(meta.g);
+    }
     // Flats known only to the neighbourhood share its centre: spread them on a small circle so each can be tapped.
     const same = {};
     placed.forEach((c) => { const k = c.g.join(','); (same[k] = same[k] || []).push(c); });
@@ -427,6 +438,7 @@ export const APP_HTML = /* html */ `<!doctype html>
       first = null;
       if (d.names) names = d.names;
       if (d.ek) embedKey = d.ek;
+      if (d.meta) applyMeta(d.meta);
       total = d.total + cards.length; judged = 0;
       if (m === 'fav' && favTotal === null) favTotal = d.total;
       for (const c of d.cards) if (!cards.some((x) => x.id === c.id)) cards.push(c);
@@ -441,7 +453,7 @@ export const APP_HTML = /* html */ `<!doctype html>
     if (g === deckGen) render();
   }
 
-  // Who liked it: "❤️ вы · 🌟 Мария" (favourites only).
+  // Who liked it: "❤️ вы · 🌟 Анна" (favourites only).
   function whoLine(c) {
     const other = Object.keys(names).filter((id) => id !== me).map((id) => names[id])[0] || 'второй';
     const icon = (k) => k === 'super' ? '🌟' : k === 'like' ? '❤️' : k === 'hide' ? '👎' : null;
@@ -455,6 +467,7 @@ export const APP_HTML = /* html */ `<!doctype html>
       const d = await api('/api/deck', { mode: 'fav', slim: true, both: bothOnly, ok: okOnly });
       names = d.names || names;
       if (d.ek) embedKey = d.ek;
+      if (d.meta) applyMeta(d.meta);
       box.textContent = '';
       $('left').textContent = '';
       if (!d.cards.length) {
@@ -489,7 +502,7 @@ export const APP_HTML = /* html */ `<!doctype html>
         r.onclick = () => { first = c.id; setMode('fav'); };
         box.appendChild(r);
       });
-      box.appendChild(el('p', 'why', 'Баллы из 100: цена 25, дорога до школы 25, площадь 15, цена за м² против района 15, состояние 10, удобства 10. Нажмите на строку, чтобы открыть карточку; галочки — для сравнения. ✅ = лифт, гараж, T3+, от 2 санузлов и до школы меньше 20 мин.'));
+      box.appendChild(el('p', 'why', 'Баллы из 100: цена 25, дорога до ' + meta.to + ' 25, площадь 15, цена за м² против района 15, состояние 10, удобства 10. Нажмите на строку, чтобы открыть карточку; галочки — для сравнения. ✅ = ' + meta.ok + '.'));
     } catch (e) {
       box.innerHTML = '<p style="text-align:center;color:var(--hint)">Не удалось загрузить. Нажмите ⋯ → «Обновить страницу».</p>';
     }
@@ -552,7 +565,7 @@ export const APP_HTML = /* html */ `<!doctype html>
     const shade = el('div', 'shade');
     shade.appendChild(el('div', 'price', money(c.p)));
     shade.appendChild(el('div', 'sub', [c.b != null ? 'T' + c.b : null, c.a != null ? Math.round(c.a) + ' м²' : null,
-      c.c != null ? '🚗 ' + Math.round(c.c) + ' мин до школы' : null].filter(Boolean).join(' · ')));
+      c.c != null ? '🚗 ' + Math.round(c.c) + ' мин до ' + meta.to : null].filter(Boolean).join(' · ')));
     shade.appendChild(el('div', 'place', c.t || ''));
     photo.appendChild(shade);
     if (c.q != null) photo.appendChild(el('div', 'score', '🏆 ' + c.q));

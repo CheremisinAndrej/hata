@@ -1,0 +1,30 @@
+{
+  "destination": {
+    "name": "Office (Marquês de Pombal)",
+    "to": "работы",
+    "emoji": "🏢",
+    "lat": 38.7253,
+    "lon": -9.15,
+    "address": "Praça do Marquês de Pombal, Lisboa, Portugal"
+  },
+  "criteria": {
+    "minBedrooms": 2,
+    "minBathrooms": 1,
+    "minAreaM2": 60,
+    "requireGarage": false,
+    "maxPrice": 350000,
+    "maxPriceNegotiable": 365000,
+    "preferredCommuteMin": 20,
+    "hardCommuteMin": 40
+  },
+  "areas": ["Lisboa", "Amadora", "Oeiras", "Odivelas"],
+  "searches": {
+    "imovirtual": ["lisboa/lisboa", "lisboa/amadora", "lisboa/oeiras", "lisboa/odivelas"],
+    "casasapo": ["lisboa", "amadora", "oeiras", "odivelas"],
+    "custojusto": ["lisboa/amadora", "lisboa/oeiras"],
+    "trovit": ["/t2-municipio-amadora", "/t2-municipio-oeiras", "/t2-municipio-odivelas"]
+  },
+  "morningTrafficFactor": 1.5,
+  "imtJovem": false,
+  "contact": "https://github.com/your-name/hata"
+}

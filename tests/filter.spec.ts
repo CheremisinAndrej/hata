@@ -96,3 +96,26 @@ test('✅ all criteria: lift, garage, T3+, 2+ bathrooms, under 20 min; unknown c
   expect(allCriteria({ ...ok, garage: false })).toBe(false);
   expect(allCriteria({ ...ok, commute_min: null })).toBe(false);
 });
+
+test.describe('search settings', () => {
+  test('own settings override the example field by field; a bad value names its field', async () => {
+    const { loadSettings } = await import('../src/config.ts');
+    const s = loadSettings(JSON.stringify({ destination: { to: 'школы', lat: 1.5, lon: 2.5 }, criteria: { minBedrooms: 4 }, areas: ['Cascais'] }), 'no-such-file.json');
+    expect(s.destination).toMatchObject({ to: 'школы', lat: 1.5, lon: 2.5 });
+    expect(s.destination.name).toBeTruthy(); // from hata.config.example.json
+    expect(s.criteria.minBedrooms).toBe(4);
+    expect(s.criteria.maxPrice).toBeGreaterThan(0);
+    expect(s.areas).toEqual(['Cascais']); // lists are replaced, not merged
+    expect(() => loadSettings(JSON.stringify({ criteria: { maxPrice: 'cheap' } }), 'no-such-file.json')).toThrow(/criteria\.maxPrice/);
+  });
+
+  test('searches and the swipe app follow the settings', async () => {
+    const { typologies } = await import('../src/config.ts');
+    const { imovirtual } = await import('../src/adapters/imovirtual.ts');
+    const { appMeta } = await import('../src/worker-sync.ts');
+    expect(typologies(3)).toEqual(['t3', 't4', 't5']);
+    expect(imovirtual.searchUrls()[0]).toContain('/apartamento,t3/lisboa/amadora?priceMax=430000&');
+    expect(appMeta()).toEqual({ n: 'Test School', to: 'школы', e: '🏫', g: [38.74, -9.22],
+      ok: 'лифт · гараж · T3 и больше · от 2 санузлов · до школы меньше 20 мин' });
+  });
+});

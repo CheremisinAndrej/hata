@@ -3,7 +3,9 @@
 // Plain requests, identifiable UA, 8 s between requests. Usage: node scripts/sample-source.mjs imovirtual custojusto olx
 import { mkdir, writeFile } from 'node:fs/promises';
 
-const UA = 'HataMonitor/0.1 (+https://github.com/lahmatov/hata; personal apartment search; 1 req per 8s)';
+// Identify yourself to the sites: HATA_CONTACT, or this repository on GitHub Actions.
+const CONTACT = process.env.HATA_CONTACT ?? `https://github.com/${process.env.GITHUB_REPOSITORY ?? 'your-name/hata'}`;
+const UA = `HataMonitor/0.1 (+${CONTACT}; personal apartment search; 1 req per 8s)`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function get(url) {
   const res = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'pt-PT,pt;q=0.9' }, signal: AbortSignal.timeout(30000) });

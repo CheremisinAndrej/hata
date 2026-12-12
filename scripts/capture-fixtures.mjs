@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Saves one real search page per active source into tests/fixtures/real/ (git-ignored), politely.
 import { mkdir, writeFile } from 'node:fs/promises';
-const UA = 'HataMonitor/0.1 (+https://github.com/lahmatov/hata; personal apartment search)';
+// Identify yourself to the sites: HATA_CONTACT, or this repository on GitHub Actions.
+const CONTACT = process.env.HATA_CONTACT ?? `https://github.com/${process.env.GITHUB_REPOSITORY ?? 'your-name/hata'}`;
+const UA = `HataMonitor/0.1 (+${CONTACT}; personal apartment search)`;
 const PAGES = {
   imovirtual: 'https://www.imovirtual.com/pt/resultados/comprar/apartamento,t3/lisboa/amadora?priceMax=430000&by=LATEST&direction=DESC&limit=72',
   custojusto: 'https://www.custojusto.pt/lisboa/amadora/imobiliario/apartamentos-venda',

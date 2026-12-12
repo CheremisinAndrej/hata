@@ -57,6 +57,7 @@ jobs:
             curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' \
               -d "{\"subdomain\":\"$sub\"}" "$CF_API/workers/subdomain" | jq -c '{success, errors}'
           fi
+          echo "::add-mask::$sub" # the account's subdomain stays out of the public logs
           echo "url=https://hata-bot.$sub.workers.dev" >> "$GITHUB_OUTPUT"
       - name: Deploy
         if: steps.check.outputs.skip != '1'

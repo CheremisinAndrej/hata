@@ -63,13 +63,9 @@ export async function geocode(store: Store, query: string): Promise<Point | null
   }
 }
 
-export async function schoolPoint(store: Store): Promise<Point | null> {
-  if (config.school.lat !== null && config.school.lon !== null) return { lat: config.school.lat, lon: config.school.lon };
-  for (const q of [config.school.address, 'Estrada de Alfragide, Amadora', 'PaRK International School Alfragide']) {
-    const p = await geocode(store, q);
-    if (p) return p;
-  }
-  return null;
+export async function destPoint(store: Store): Promise<Point | null> {
+  if (config.destination.lat !== null && config.destination.lon !== null) return { lat: config.destination.lat, lon: config.destination.lon };
+  return (await geocode(store, config.destination.address)) ?? null;
 }
 
 /** Next weekday 08:15 Europe/Lisbon as RFC3339 (Lisbon is UTC+0 in winter, UTC+1 in summer). */

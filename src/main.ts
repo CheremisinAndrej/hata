@@ -9,7 +9,7 @@ import { config, inTargetArea, locationUnknown } from './config.ts';
 import { Store } from './db.ts';
 import { groupDuplicates } from './dedupe.ts';
 import { classify, worthEnriching } from './filter.ts';
-import { driveMinutes, knownPoint, listingPoint, routingLeft, schoolPoint } from './geo.ts';
+import { driveMinutes, knownPoint, listingPoint, routingLeft, destPoint } from './geo.ts';
 import { PoliteHttp } from './http.ts';
 import { log } from './log.ts';
 import { slotFor } from './schedule.ts';
@@ -188,7 +188,7 @@ async function main() {
 
   if (!DRY) await processUpdates(store).catch((e) => log.warn(`telegram updates: ${e.message}`));
   const hidden = store.reactions('hide');
-  const school = await schoolPoint(store); // before collecting: the idealista API searches around it
+  const dest = await destPoint(store); // before collecting: the idealista API searches around it
   const { seen, failed } = await collect(store, now);
   // Flats seen only in old alert e-mails are probably gone: drop them and their posts.
   const expired = store.expireEmailOnly(EMAIL_MAX_AGE_DAYS);
@@ -206,14 +206,13 @@ async function main() {
 
   // Commute for listings that still lack it.
   // Also recompute when the routing changes (a Google Maps key added or removed): the old numbers came from the other router.
-  const schoolKey = school ? `${school.lat},${school.lon}${config.googleMapsKey ? ' google' : ''}` : '';
-  if (school && store.kvGet<string>('school:point') !== schoolKey) {
-    log.info('school location or routing changed: recomputing commute times');
+  const destKey = dest ? `${dest.lat},${dest.lon}${config.googleMapsKey ? ' google' : ''}` : '';
+  if (dest && (store.kvGet<string>('dest:point') ?? store.kvGet<string>('school:point')) !== destKey) { // school:point: the key's old name
+    log.info('destination or routing changed: recomputing commute times');
     store.resetCommutes();
-    store.kvSet('school:point', schoolKey);
+    store.kvSet('dest:point', destKey);
   }
-  if (school) log.info(`school at ${school.lat.toFixed(5)},${school.lon.toFixed(5)} (https://www.openstreetmap.org/?mlat=${school.lat}&mlon=${school.lon}#map=17/${school.lat}/${school.lon})`);
-  if (!school) log.warn('school location unknown: set SCHOOL_LAT/SCHOOL_LON');
+  if (!dest) log.warn('destination unknown: set destination.lat and destination.lon in the settings');
   // No answer from the router (error, Google allowance used up): those flats wait for the next run instead of
   // going out with "🚗 ?" (after a reset they include flats dropped earlier for being too far).
   const deferred = new Set<string>();
@@ -224,13 +223,13 @@ async function main() {
     || b.listing.first_seen.localeCompare(a.listing.first_seen));
   for (const s of order) {
     const l = store.get(s.listing.id)!;
-    if (school && l.commute_min === null && classify(l).verdict !== 'reject') {
+    if (dest && l.commute_min === null && classify(l).verdict !== 'reject') {
       // Allowance used up: wait for the next run without geocoding (Nominatim is 1 request/s, thousands after a reset).
       if (!routingLeft()) { deferred.add(l.id); continue; }
       const { p, approx } = await listingPoint(store, l);
       if (p === undefined) { deferred.add(l.id); continue; } // geocoder gave no answer: next run
       if (!p) continue;
-      const min = await driveMinutes(store, p, school);
+      const min = await driveMinutes(store, p, dest);
       if (min === undefined) deferred.add(l.id);
       else store.setCommute(l.id, min, approx);
     }
@@ -281,13 +280,13 @@ async function main() {
     return;
   }
 
-  // 🔥 deal vs. comparable flats, 💶 price history, 🗺 route to school.
+  // 🔥 deal vs. comparable flats, 💶 price history, 🗺 route to the destination.
   // Comparable flats: T3 of the minimum size seen in the last 60 days (any of our sources).
   const pool = comparablePool(recent.map((r) => store.get(r.id)!));
   for (const it of items) {
     it.deal = dealNote(it.leader, pool);
     it.history = historyNote(store.priceHistory(it.leader.id));
-    it.route = routeUrl(it.leader, school);
+    it.route = routeUrl(it.leader, dest);
   }
 
   const summaries = await summarize(store, items.map((i) => i.leader));

@@ -34,7 +34,7 @@ export function factsLine(l: Listing): string {
     `🛁 ${l.bathrooms ?? '?'}`,
     `этаж ${l.floor ?? '?'}, лифт: ${yn(l.elevator)}`,
     `сост.: ${CONDITION_RU[l.condition ?? 'unknown']}`,
-    l.commute_min !== null ? `🚗 ${l.commute_approx ? '~' : ''}${Math.round(l.commute_min)} мин до школы` : '🚗 ?',
+    l.commute_min !== null ? `🚗 ${l.commute_approx ? '~' : ''}${Math.round(l.commute_min)} мин до ${config.destination.to}` : '🚗 ?',
     listedLine(l),
   ];
   return parts.filter(Boolean).join(' · ');
@@ -45,7 +45,7 @@ export function ruleBasedProsCons(l: Listing): string {
   const c = config.criteria;
   const pros: string[] = [];
   const cons: string[] = [];
-  if (l.commute_min !== null && l.commute_min <= 10) pros.push('очень близко к школе');
+  if (l.commute_min !== null && l.commute_min <= 10) pros.push('очень близко');
   if (l.condition === 'new' || l.condition === 'renovated') pros.push(CONDITION_RU[l.condition]);
   if (l.price !== null && l.price <= c.maxPrice - 30000) pros.push('заметно ниже бюджета');
   if (l.bathrooms !== null && l.bathrooms >= 3) pros.push(`${l.bathrooms} санузла`);
@@ -60,7 +60,7 @@ const Out = z.object({
   items: z.array(z.object({ id: z.string(), text: z.string() })),
 });
 
-const SYSTEM = `Ты помогаешь семье выбрать квартиру T3 рядом с международной школой в Alfragide (Amadora).
+const SYSTEM = `Ты помогаешь выбрать квартиру для покупки: важны цена, состояние и дорога до нужного места (commute_min_to_destination).
 Для каждого объявления напиши ОДНУ строку на русском (до 200 символов): очень краткое описание и затем "➕ <один плюс> ➖ <один минус>".
 Используй ТОЛЬКО переданные поля (включая title/description). Ничего не придумывай: если данных для плюса или минуса нет, пиши "—".
 Не повторяй цену, площадь и время в пути цифрами — они уже показаны отдельно. Без markdown и HTML.`;
@@ -86,7 +86,7 @@ export async function summarize(store: Store, listings: Listing[]): Promise<Map<
       id: l.id, title: l.title, description: l.description?.slice(0, 600) ?? null, price_eur: l.price, area_m2: l.area_m2,
       price_per_m2: l.price_per_m2, bathrooms: l.bathrooms, garage: l.garage, floor: l.floor, elevator: l.elevator,
       condition: l.condition, neighborhood: l.neighborhood, municipality: l.municipality,
-      commute_min_to_school: l.commute_min === null ? null : Math.round(l.commute_min),
+      commute_min_to_destination: l.commute_min === null ? null : Math.round(l.commute_min),
       budget_eur: config.criteria.maxPrice,
     }));
     try {

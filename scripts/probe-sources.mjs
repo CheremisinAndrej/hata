@@ -6,7 +6,9 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 
-const UA = 'HataMonitor/0.1 (+https://github.com/lahmatov/hata; personal apartment search; 1 req per 6s)';
+// Identify yourself to the sites: HATA_CONTACT, or this repository on GitHub Actions.
+const CONTACT = process.env.HATA_CONTACT ?? `https://github.com/${process.env.GITHUB_REPOSITORY ?? 'your-name/hata'}`;
+const UA = `HataMonitor/0.1 (+${CONTACT}; personal apartment search; 1 req per 6s)`;
 const DELAY_MS = 6000;
 const OUT = 'probe-output';
 

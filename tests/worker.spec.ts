@@ -124,9 +124,9 @@ test.describe('swipe app', () => {
 
   test('Telegram launch data: valid signature gives the user id; forged or stale data is refused', async () => {
     const now = Date.parse('2026-10-12T12:00:00Z');
-    const fields = { auth_date: String(now / 1000 - 60), query_id: 'q', user: JSON.stringify({ id: 40556800, first_name: 'E' }) };
-    expect(await verifyInitData(signed(fields), token, 7 * 86400, now)).toBe('40556800');
-    expect(await verifyInitData(signed(fields).replace('40556800', '1'), token, 7 * 86400, now)).toBeNull();
+    const fields = { auth_date: String(now / 1000 - 60), query_id: 'q', user: JSON.stringify({ id: 111222333, first_name: 'E' }) };
+    expect(await verifyInitData(signed(fields), token, 7 * 86400, now)).toBe('111222333');
+    expect(await verifyInitData(signed(fields).replace('111222333', '1'), token, 7 * 86400, now)).toBeNull();
     expect(await verifyInitData(signed(fields), 'other:token', 7 * 86400, now)).toBeNull();
     expect(await verifyInitData(signed({ ...fields, auth_date: String(now / 1000 - 8 * 86400) }), token, 7 * 86400, now)).toBeNull();
     expect(await verifyInitData('', token)).toBeNull();
@@ -137,15 +137,15 @@ test.describe('swipe app', () => {
     const base = { u: 'u', p: 1, a: 100, s: '2026-10-12T07:00:00Z', m: [] as [string, number][] };
     const cat: Catalogue = {
       far: { ...base, t: 'far', c: 30, k: 'match' }, near: { ...base, t: 'near', c: 5, k: 'match' },
-      manual: { ...base, t: 'manual', c: 1, k: 'manual' }, hiddenByWife: { ...base, t: 'h', c: 2, k: 'match' },
-      likedByMe: { ...base, t: 'l', c: 2, k: 'match' }, likedByWife: { ...base, t: 'w', c: 9, k: 'match' },
+      manual: { ...base, t: 'manual', c: 1, k: 'manual' }, hiddenByPartner: { ...base, t: 'h', c: 2, k: 'match' },
+      likedByMe: { ...base, t: 'l', c: 2, k: 'match' }, likedByPartner: { ...base, t: 'w', c: 9, k: 'match' },
       gone: { ...base, t: 'g', c: 1, k: 'match', s: '2026-10-01T07:00:00Z' },
     };
     const rs = [
-      { kind: 'hide' as const, chat: 'wife', gid: 'hiddenByWife' }, { kind: 'like' as const, chat: 'me', gid: 'likedByMe' },
-      { kind: 'like' as const, chat: 'wife', gid: 'likedByWife' },
+      { kind: 'hide' as const, chat: 'partner', gid: 'hiddenByPartner' }, { kind: 'like' as const, chat: 'me', gid: 'likedByMe' },
+      { kind: 'like' as const, chat: 'partner', gid: 'likedByPartner' },
     ];
-    expect(deck(cat, rs, 'me', now).map((c) => c.id)).toEqual(['near', 'likedByWife', 'far', 'manual']);
+    expect(deck(cat, rs, 'me', now).map((c) => c.id)).toEqual(['near', 'likedByPartner', 'far', 'manual']);
   });
 
   test('deck API: details and photos come from the card chunk; strangers get 403', async () => {
@@ -153,11 +153,15 @@ test.describe('swipe app', () => {
     const now = new Date().toISOString();
     await kv.put('catalogue', JSON.stringify({ g1: { t: 'Alfragide', u: 'u', p: 1, a: 100, c: 5, s: now, m: [], k: 'match', n: 0 } }));
     await kv.put('cards:0', JSON.stringify({ g1: { h: 'T3', i: ['https://img/1.jpg', 'https://img/2.jpg'], f: 'facts' } }));
-    const env = { KV: kv, TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: '40556800' };
+    const env = { KV: kv, TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: '111222333' };
     const ask = async (id: number) => worker.fetch(new Request('https://w/api/deck', { method: 'POST',
       body: JSON.stringify({ initData: signed({ auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id }) }) }) }), env);
-    const ok = await ask(40556800);
+    const ok = await ask(111222333);
     expect(await ok.json()).toEqual({ total: 1, cards: [expect.objectContaining({ id: 'g1', t: 'Alfragide', i: ['https://img/1.jpg', 'https://img/2.jpg'], f: 'facts' })] });
+    // The monitor's search settings (destination, ✅ rule) travel with the deck.
+    const meta = { n: 'Office', to: 'работы', e: '🏢', g: [38.7, -9.1], ok: 'лифт · T2 и больше' };
+    await kv.put('meta', JSON.stringify(meta));
+    expect((await (await ask(111222333)).json()).meta).toEqual(meta);
     expect((await ask(1)).status).toBe(403);
   });
 

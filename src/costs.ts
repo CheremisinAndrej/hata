@@ -1,9 +1,11 @@
+import { config } from './config.ts';
+
 // What buying a flat costs on top of its price (mainland Portugal, 2026), plus the monthly mortgage payment.
 // IMT: AT Ofício-Circulado 40129/2026, table I (habitação própria e permanente). Selo: 0.8% of the price
 // (TGIS verba 1.1) and 0.6% of a loan of 5+ years (verba 17.1.3). Registry: Casa Pronta purchase + mortgage.
 // IMT Jovem (DL 48-A/2024; buyers up to 35, first own permanent home): no IMT and no purchase stamp duty up to
-// 330 539 €, both only on the part above it up to 660 982 €, none of it above. On by default (both of us qualify);
-// IMT_JOVEM=0 turns it off. An estimate: non-resident rates and bank fees are not included.
+// 330 539 €, both only on the part above it up to 660 982 €, none of it above. Off unless the settings say
+// "imtJovem": true. An estimate: non-resident rates and bank fees are not included.
 
 /** [upper limit, marginal rate, parcela a abater]; above the last limit flat rates apply. */
 const IMT_HPP: [number, number, number][] = [
@@ -26,7 +28,7 @@ export function jovemTaxes(price: number): { imt: number; selo: number } {
 }
 
 export const MORTGAGE = {
-  jovem: process.env.IMT_JOVEM !== '0',
+  jovem: config.imtJovem,
   share: Number(process.env.MORTGAGE_SHARE ?? 0.8), // part of the price borrowed
   rate: Number(process.env.MORTGAGE_RATE ?? 0.032), // yearly, Euribor + spread
   years: Number(process.env.MORTGAGE_YEARS ?? 30),

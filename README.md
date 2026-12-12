@@ -1,239 +1,150 @@
-# Хата: ежедневный монитор квартир T3 (Большой Лиссабон)
+# Hata: a flat-hunting monitor for Portugal (Greater Lisbon)
 
-Каждое утро присылает в Telegram дайджест **новых** объявлений и **снижений цены** по критериям:
-T3, от 90 м², от 2 санузлов, с гаражом, до 415 000 € (до 430 000 € с пометкой «нужен торг»), рядом с
-PaRK International School (вход: Rua das Mil Flores, Alfragide; 38.735766, -9.226091). Время в пути до школы: машина, утро.
+English · [Русский](README.ru.md)
 
-Объявления сгруппированы так: 🆕 НОВЫЕ · 📉 СНИЖЕНИЕ ЦЕНЫ · ❓ ПРОВЕРИТЬ ВРУЧНУЮ (не удалось
-определить гараж, санузлы или цену). Каждая квартира отдельным постом с фото, в конце строка
-об источниках, которые сегодня не ответили.
+A free, self-hosted bot for people buying a flat. Three times a day it collects listings from property
+portals and from the portals' own alert e-mails, removes cross-portal duplicates, drops what does not fit,
+works out the drive to the place you care about (a school, an office) and sends the **new** flats and
+**price drops** to Telegram. It runs on GitHub Actions, so you need no server.
 
-## Как это работает
+> The bot's messages and the swipe app are in Russian for now. Translations are welcome.
 
-```
-адаптеры (Imovirtual, Casa Sapo, Trovit, Idealista API) ──► SQLite (data/hata.sqlite) ──► дедупликация между порталами
-      │ вежливый HTTP: свой User-Agent, robots.txt,          │
-      │ 6–10 с между запросами к одному сайту, кэш 12 ч,     ▼
-      │ блокировка (403/429/captcha) = источник пропущен     фильтр по критериям ──► время до школы
-      ▼                                                       (OSRM × коэфф. пробок или Google Routes)
-страница объявления (санузлы, гараж, лифт, координаты)        ▼
-                                                     описание: факты (код) + плюс/минус (Claude) ──► Telegram
-```
+## What you get
 
-- **Факты** (цена, м², €/м², гараж, этаж/лифт, состояние, минуты до школы) собираются кодом,
-  поэтому модель не может их «придумать». **Плюс и минус** пишет Claude (`claude-sonnet-4-6`) только
-  по извлечённым полям и тексту объявления. Без ключа Anthropic работает простая rule-based замена.
-- **Новое** значит, что эту квартиру (с учётом дублей на других порталах) вам ещё не присылали.
-  **Снижение цены** значит, что текущая цена ниже той, о которой вы уже знаете.
-- **Дубли**: одинаковый адрес (или координаты в пределах ~150 м), площадь и цена отличаются не больше чем на 3%.
+- **Digest in Telegram**: one post per flat with photos, facts (price, m², €/m², garage, floor, lift,
+  condition, minutes of driving), price history, a "good deal" note and a route link. 👍 keeps a flat,
+  👎 hides it for everyone.
+- **Swipe app** (a Telegram Mini App, optional): flats as cards, favourites for two people with a 💞
+  match, a 0–100 rating, notes and viewing dates, a map, Street View, side-by-side comparison and an
+  Excel export.
+- **Extra data for favourites**: purchase taxes and mortgage payment (IMT, stamp duty, IMT Jovem),
+  median sale prices from INE, what is nearby (OpenStreetMap), flood maps (APA) and low-flying aircraft
+  (OpenSky).
+- **Polite by design**: public pages and official APIs only, no login, robots.txt respected, one
+  request every 6–10 seconds per site, and a source that answers 403/429 or a CAPTCHA is skipped, never
+  worked around.
 
-## Источники (проверка 2026-10-06, обычные запросы с серверов GitHub Actions)
+## Quick start
 
-| Источник | Доступен | Как | Примечания |
-|---|---|---|---|
-| **Imovirtual** | ✅ стабильно | JSON `__NEXT_DATA__` в HTML + страница объявления | Основной источник. Сюда же выкладывают объявления C21, Zome, ERA, RE/MAX и др. |
-| CustoJusto | ⛔ robots.txt | — | Сайт отвечает, но robots.txt запрещает страницы поиска: адаптер написан и протестирован, но выключен |
-| **Idealista** (официальный API) | 🔑 по ключу | Search API v3.5 | Включается при `IDEALISTA_API_KEY`/`IDEALISTA_API_SECRET`; ≤ 90 запросов/мес |
-| **Casa Sapo** | ✅ с Mac / ❌ с GitHub | HTML-карточки + страница объявления | С домашнего IP работает; IP дата-центров блокирует (429) |
-| Supercasa | ⚠️ blocked | — | То же (Cloudflare, 429) |
-| OLX | ⚠️ blocked | — | Дважды ответил, затем 403. Квартиры в основном ведут на Imovirtual (та же группа) |
-| **Trovit** | ✅ с Mac / ❌ с GitHub | карточки + JSON-LD | Агрегатор (в т.ч. объявления других порталов); ссылки не открываем, только показываем |
-| RE/MAX, Century 21, ERA, Zome | 🟡 только JS | — | В HTML нет объявлений, они грузятся скриптом. Их объекты есть на Imovirtual |
-| KW Portugal | ❌ | — | Таймаут на странице объектов |
-| Idealista (сайт) | ❌ blocked | — | DataDome / Cloudflare: сайт не трогаем, только официальный API |
-| Millennium bcp (janeladigital) | ❌ blocked | — | 429 |
-| Caixa Imobiliário (CGD) | ❌ blocked | — | 403 |
-| Santander Imóveis | 🟡 доступен | HTML | В основном коммерческая недвижимость, пока не подключён |
-| BPI, Novo Banco | — | — | Своего портала нет, их объекты на Casa Sapo и у агентств |
-| Montepio | — | — | Домен портала не найден |
+You need a GitHub account and a Telegram account. Everything below is free.
 
-Повторить проверку можно так: Actions → **probe-sources** → Run workflow, или локально `npm run probe`.
-С домашнего IP результат может быть лучше (Casa Sapo, Supercasa, OLX).
+1. **Copy the repository.** Press **Fork** (or **Use this template**). A public repository has unlimited
+   Actions minutes, but its run logs are public: they hold counters only, not your criteria or
+   addresses. A private repository fits into the free 2,000 minutes a month.
+2. **Create a bot.** In Telegram, message [@BotFather](https://t.me/BotFather): `/newbot`, choose a
+   name, copy the token. Open your new bot and press **Start**.
+3. **Find your chat id.** Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and look
+   for `"chat":{"id":123456789`. For two recipients, both press Start; list the ids separated by commas.
+4. **Add the secrets.** In your repository: Settings → Secrets and variables → Actions → New repository
+   secret:
+   - `TELEGRAM_BOT_TOKEN`: the token from step 2;
+   - `TELEGRAM_CHAT_ID`: the id from step 3;
+   - `HATA_CONFIG`: your search. Copy [`hata.config.example.json`](hata.config.example.json), change
+     the values and paste the whole JSON (see [Configure](#configure)).
+5. **Enable the schedule.** Open the Actions tab and press "I understand my workflows, go ahead and
+   enable them". Scheduled workflows stay off in a fork until you do.
+6. **Try it.** Actions → **daily-digest** → Run workflow with `--test-telegram`: the bot sends a test
+   message. Then run it with `--force`. The first pass reads every listing page and takes 20–40 minutes;
+   later runs take a few minutes.
 
-## Почтовые рассылки порталов (Idealista, Supercasa, OLX, RE/MAX…)
+Optional extras, each switched on by its own secrets:
 
-Сайты, которые мы не читаем напрямую, сами умеют присылать письма о новых объявлениях по сохранённому
-поиску. Монитор читает эти письма из отдельного ящика (только чтение) и добавляет объявления в общий
-дайджест с дедупликацией и временем до школы.
+| What it adds | Secrets | Notes |
+|---|---|---|
+| Instant 👍/👎 buttons and the swipe app | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Free Cloudflare Workers plan. Create a token from the **Edit Cloudflare Workers** template, then run Actions → **bot-worker** |
+| Flats from portals that cannot be read directly (Idealista, Supercasa, OLX…) | `IMAP_USER`, `IMAP_PASSWORD` | Save a search with e-mail alerts on each portal and filter the alerts into a mailbox folder called `hata`. Gmail needs an app password |
+| Rush-hour driving times | `GOOGLE_MAPS_API_KEY` | Google Routes API; the free tier covers it at 50 routes per run. Without it: OSRM × `morningTrafficFactor` |
+| Idealista's official API | `IDEALISTA_API_KEY`, `IDEALISTA_API_SECRET` | Request access at developers.idealista.com |
+| A one-line plus and minus per flat written by Claude | `ANTHROPIC_API_KEY` | Paid. Without it a simple rule-based line is used |
+| Street View inside the swipe app | `MAPS_EMBED_KEY` | Google Maps Embed API key restricted to your worker's address |
 
-1. В Gmail включите двухэтапную проверку и создайте «Пароль приложения»: myaccount.google.com/apppasswords.
-2. На каждом портале сохраните поиск с фильтрами (T3+, от 90 м², 2+ санузла, гараж, до 430 000 €, район)
-   и включите уведомления на почту, лучше «сразу» или «ежедневно».
-3. Создайте в Gmail ярлык `hata` и фильтр: «От» = `idealista.pt OR idealista.com OR supercasa.pt OR
-   imovirtual.com OR casa.sapo.pt OR remax.pt OR era.pt OR century21.pt OR trovit.pt OR zome.pt OR
-   kwportugal.pt OR custojusto.pt`, действия «Пропустить входящие» и «Применить ярлык: hata». Письма будут
-   лежать только в этой папке, монитор читает именно её (`IMAP_FOLDER`, по умолчанию `hata`).
-4. Секреты (или `.env`): `IMAP_USER=адрес@gmail.com`, `IMAP_PASSWORD=пароль приложения` (16 букв без пробелов).
+The [Russian README](README.ru.md) describes each of these step by step.
 
-Проверено на настоящих письмах Idealista (английский интерфейс) и Supercasa (русский интерфейс).
-В письмах обычно нет санузлов и гаража, поэтому такие объявления чаще попадают в «проверить вручную».
+## Configure
 
-## Установка (macOS)
+All search settings live in one JSON. [`hata.config.example.json`](hata.config.example.json) lists every
+field. On GitHub its content goes into the `HATA_CONFIG` secret; on your own machine into
+`hata.config.json` (git-ignored). You may give only the fields that differ from the example.
+
+| Field | Meaning |
+|---|---|
+| `destination` | Where you commute to: `name` (label on the map), `to` (the word after "N мин до …" in the bot's Russian text, e.g. `школы`, `работы`), `emoji`, and `lat`/`lon` (right-click in Google Maps to copy them) or an `address` to geocode |
+| `criteria.minBedrooms` | 3 means T3 and bigger |
+| `criteria.minBathrooms`, `minAreaM2`, `requireGarage` | Bathrooms, area, whether a garage is a must |
+| `criteria.maxPrice`, `maxPriceNegotiable` | Your budget, and the ceiling up to which a flat is shown as "needs negotiation" |
+| `criteria.preferredCommuteMin`, `hardCommuteMin` | The drive you want, and the limit beyond which a flat is dropped |
+| `areas` | Municipalities, parishes and localities you accept (case- and accent-insensitive) |
+| `searches` | Search pages on each portal, in the portal's own area slugs |
+| `morningTrafficFactor` | How much slower the morning is than free flow (used without a Google key) |
+| `imtJovem` | Apply the IMT Jovem exemption in the purchase costs |
+| `contact` | A link to you for the User-Agent, usually your repository URL |
+
+**Another Portuguese city:** change `destination`, `areas` and `searches`. The aircraft sampler
+(`BBOX` in `src/planes.ts`) and the INE sale prices (`src/ine.ts`) are set up for Greater Lisbon and need
+a code change elsewhere.
+
+## Run it locally
 
 ```bash
-brew install node            # нужен Node ≥ 22.13 (используется встроенный node:sqlite)
-git clone https://github.com/Lahmatov/hata.git && cd hata
+# Node 22.13 or newer (the built-in node:sqlite is used)
+git clone https://github.com/<you>/hata.git && cd hata
 npm ci
-cp .env.example .env         # впишите TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ANTHROPIC_API_KEY
-npm test                     # тесты адаптеров и логики (Playwright test runner)
+cp .env.example .env                           # TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+cp hata.config.example.json hata.config.json   # your search
+npm test                                       # unit tests on saved fixtures, no network
+npm run dry-run                                # print the digest, send nothing
+npm start                                      # send today's digest
 ```
 
-## Команды
+More commands: `npm run test-telegram`, `npm run seed` (mark everything as seen without sending),
+`npm run probe` (check which sources answer), `--only=imovirtual`, `--max-detail=20`, `--verbose`.
+A launchd schedule for a Mac is in `scripts/launchd/`.
 
-| Что | Команда |
-|---|---|
-| Пробный прогон: напечатать дайджест в консоль, ничего не отправлять | `npm run dry-run` |
-| Тестовое сообщение в Telegram | `npm run test-telegram` |
-| Боевой прогон (отправит дайджест, если сегодня ещё не отправлял) | `npm start` |
-| Переотправить сегодня | `npm start -- --force` |
-| Только один источник | `npm run dry-run -- --only=imovirtual` |
-| Без кэша страниц | `npm run dry-run -- --no-cache` |
-| Пробный прогон, не больше N страниц объявлений с каждого сайта | `npm run dry-run -- --max-detail=20` |
-| Отметить текущее как «уже видел», без отправки (если не нужен первый большой дайджест) | `npm run seed` |
-| Проверка доступности источников | `npm run probe` |
-| Подробные логи | добавить `--verbose`; логи пишутся в `logs/run-YYYY-MM-DD.log` |
+## How it works
 
-## Расписание
-
-### Вариант A: GitHub Actions (основной, не зависит от Mac)
-1. Сделайте репозиторий приватным: Settings → General → Danger Zone → Change visibility.
-2. Settings → Secrets and variables → Actions → New repository secret:
-   `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `ANTHROPIC_API_KEY` (необязательно: `GOOGLE_MAPS_API_KEY`).
-3. Влейте ветку в `main`, потому что расписание GitHub работает только из ветки по умолчанию.
-4. Actions → **daily-digest** → Run workflow с аргументом `--test-telegram`, чтобы проверить отправку.
-
-Три дайджеста в день: утренний (с 07:00 по Лиссабону), дневной (с 13:00) и вечерний (с 19:00). Утренний
-приходит всегда, дневной и вечерний только если есть новое. GitHub запускает cron с опозданием (бывает на
-часы) или пропускает, поэтому срабатывание стоит каждый час: первый запуск в слоте делает дайджест, остальные
-выходят за секунды. Переход на летнее и зимнее время ничего не ломает. Состояние (SQLite) хранится в Actions
-cache.
-
-С GitHub (IP дата-центра) Casa Sapo и Trovit не отвечают, поэтому там они не опрашиваются. Работают
-Imovirtual, официальный API Idealista (с ключом) и почтовые рассылки (IMAP). Секреты для них:
-`IDEALISTA_API_KEY`, `IDEALISTA_API_SECRET`, `IMAP_USER`, `IMAP_PASSWORD`.
-
-**Прислать прямо сейчас:** Actions → daily-digest → Run workflow (аргумент по умолчанию `--force`).
-
-**Кнопки 👍/👎** под каждой квартирой мгновенно обрабатывает бот на Cloudflare (`worker/`); в базу монитора
-нажатия копирует каждый дайджест и задача `telegram-buttons` раз в 3 часа (без воркера она же опрашивает Telegram): 👎 скрывает квартиру навсегда (для обоих
-получателей) и удаляет её посты из чата, 👍 добавляет в «Избранное». Без своего сервера бот отвечает не мгновенно: кнопка «крутится», пока не придёт очередная проверка. Избранное приходит по воскресеньям утром, а в любой момент его
-можно запросить кнопкой «⭐ Избранное» внизу чата или командой /fav.
-«Проверить вручную» показываются все сразу (ограничить можно переменной `MAX_MANUAL_ITEMS`). В карточке также: 🔥 «выгодно» (цена за м² заметно ниже средней по
-району среди T3 от 90 м²), 💶 история цены и ссылка «🗺 маршрут до школы».
-**Остановить:** Actions → daily-digest → ⋯ → Disable workflow.
-
-### Проверки на GitHub
-- `ci`: на каждый пуш в рабочую ветку и на PR только типы и тесты (~30 с); новый пуш отменяет старую проверку.
-- `dry-run`: полный пробный прогон, только вручную (Actions → dry-run → Run workflow). По умолчанию без догрузки фото
-  и не больше 20 страниц объявлений с сайта (несколько минут); `max_detail = 0` снимает лимит. Долгие прогоны —
-  это паузы 5–10 с между запросами к сайтам (правило проекта), а не железо раннера.
-
-### Мгновенные кнопки (Cloudflare, бесплатно)
-Без своего сервера бот видит нажатия только при запусках на GitHub, поэтому кнопка «крутится». Маленький
-обработчик на Cloudflare Workers (`worker/`) отвечает сразу: 👍 отмечает, 👎 удаляет пост у обоих,
-«⭐ Избранное» присылает список за секунды. Монитор передаёт ему список отправленных квартир после
-каждой рассылки и забирает нажатия перед каждой.
-
-1. Зарегистрируйтесь на dash.cloudflare.com (Free).
-2. Account ID: Workers & Pages → справа «Account ID» (или в адресе страницы после `dash.cloudflare.com/`).
-3. API-токен: My Profile → API Tokens → Create Token → шаблон **Edit Cloudflare Workers** → Use template →
-   Account Resources: ваш аккаунт → Zone Resources: All zones → Continue → Create Token.
-4. Секреты GitHub: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`.
-5. Actions → **bot-worker** → Run workflow. Он создаст хранилище, выложит обработчик и подключит бота.
-
-### Свайпы (мини-приложение в Telegram)
-Кнопка меню «🏠 Свайпы» слева от поля ввода (или /app) открывает все отправленные квартиры карточками,
-как в Tinder: фото листаются нажатием (слева назад, справа вперёд), карточку тянут вправо (нравится,
-то же что 👍), вверх (🌟 суперлайк) или влево (нет, то же что 👎: пост пропадает из чата у обоих).
-Суперлайки хранятся отдельным списком: кнопка «🌟 Суперлайки» внизу чата или /super (под постами
-тоже есть кнопка 🌟); по воскресеньям утром приходят оба списка. ↩ возвращает последнюю
-карточку. Сначала идут подходящие квартиры, потом «проверить вручную», ближние к школе первыми.
-Страница и API живут в том же Cloudflare Worker (`worker/app.ts`), доступ только у получателей из
-`TELEGRAM_CHAT_ID` (проверяется подпись Telegram). Все фото объявления монитор собирает сам; у
-объявлений, прочитанных раньше, фото дочитываются постепенно, до 150 страниц за запуск (`PHOTO_BACKFILL`), или все разом: daily-digest с аргументом `--force --photo-backfill=700` (~1,5 часа).
-
-### Избранное, рейтинг и таблица
-У каждой квартиры есть рейтинг из 100 баллов (`src/score.ts`): цена 25 (полный балл на 60 тыс. ниже
-бюджета, ноль на 430 тыс.), дорога до школы 25 (10 мин и меньше полный, 35 мин ноль), площадь 15
-(90 м² 3 балла, от 130 м² полный), цена за м² против медианы района 15 (на 20% дешевле полный, на 20%
-дороже ноль), состояние 10, удобства 10 (3+ санузла, лифт, балкон или терраса, кладовка, кондиционер,
-бассейн или закрытый комплекс, спальня с санузлом; удобства ищутся в тексте объявления). Неизвестное
-получает средний балл. Разбивка видна на карточке.
-
-В «Свайпах» три вкладки: «🏠 Новые», «⭐ Избранное» (второй раунд по тому, что лайкнул хоть один из
-вас, лучшие по баллам сначала, видно, кто лайкнул; вправо оставить, вверх «точно смотреть», влево
-убрать из своего избранного, у второго человека его лайк остаётся) и «🏆 Рейтинг» (список по баллам).
-Кнопка «📊 Таблица» в чате, /export или кнопка во вкладке «Рейтинг» присылают файл Excel со всем
-избранным: оценки каждого из вас, баллы и их разбивка, район, адрес, цена и её история, €/м² и
-отличие от района, площадь, спальни, санузлы, гараж, этаж, лифт, состояние, год постройки,
-энергокласс, удобства, дорога, сколько дней в продаже, что проверить, ссылки на объявление, маршрут и
-другие порталы, плюс пустые колонки «Позвонили», «Просмотр», «Впечатление», «Заметки».
-
-С `GOOGLE_MAPS_API_KEY` время до школы считается с учётом пробок на 08:15 буднего дня (Routes API,
-тариф Pro). При добавлении или удалении ключа время пересчитывается у всех квартир, не больше
-`GOOGLE_MAX_CALLS` (по умолчанию 50) запросов за запуск, сначала для ещё не отправленных квартир (в Google
-Cloud стоит лимит 150 в день: бесплатно 5000 в месяц); остальные ждут следующего запуска и до
-этого не рассылаются.
-
-### Совпадения, новости и данные по избранному
-- 💞 Когда квартира нравится обоим, бот пишет обоим. По избранному раз за запуск приходят новости: подешевела,
-  не видна на сайтах 3 дня (снята), снова в продаже.
-- В «⭐ Избранное» у карточки общий статус, заметка и время просмотра (кнопка «в Google Календарь»); во вкладке
-  «🏆 Рейтинг» карта избранного и сравнение 2–4 квартир.
-- 🚶 «Погулять» (на карте и в карточке) показывает Street View вокруг квартиры. С карты сначала открывается её
-  карточка, так что, вернувшись из Google Maps, вы на ней. Чтобы Street View открывался прямо в приложении (с
-  кнопкой «← К карточке» и стрелкой «назад» Telegram), нужен отдельный ключ: Google Cloud → APIs & Services →
-  включить **Maps Embed API** (бесплатный, без лимита) → Credentials → Create API key → Restrict key:
-  Application restrictions: Websites, адрес бота из Actions → bot-worker (строка `url=`), например
-  `https://hata-bot.<ваш-поддомен>.workers.dev/*`; API restrictions: только Maps Embed API. Затем добавить его в секреты репозитория как `MAPS_EMBED_KEY` и перезапустить Actions → bot-worker. Ключ
-  виден странице, поэтому не используйте ключ от Routes (`GOOGLE_MAPS_API_KEY`).
-- 💶 Расходы при покупке (`src/costs.ts`): IMT по таблицам 2026 года с IMT Jovem (покупателям до 35 лет:
-  до 330 539 € IMT и гербовый сбор 0, выше только с превышения; `IMT_JOVEM=0` выключает), гербовый сбор на
-  кредит 0,6%, Casa Pronta 700 €, платёж по ипотеке (`MORTGAGE_SHARE` 0.8, `MORTGAGE_RATE` 0.032,
-  `MORTGAGE_YEARS` 30) и кондоминиум, если он указан в объявлении. Это оценка, без ставки для нерезидентов
-  и банковских комиссий.
-- 📊 Цены сделок INE (показатель 0012234, медиана €/м² за 12 месяцев, по районам Большого Лиссабона,
-  раз в неделю, CC-BY): насколько цена за м² выше или ниже сделок в районе.
-- 📍 Что рядом (OpenStreetMap, Overpass API): станция, супермаркет, аптека, парк, площадка, по прямой; только
-  для избранного с точным адресом, до 20 квартир за запуск (`NEARBY_MAX`), результат хранится.
-- 🌊 Подтопление (карты APA по директиве 2007/60/EC): в зоне затопления или в 500 м от зоны значимого риска.
-  Карты есть только для зон риска, поэтому «нет на картах» не гарантия. До 20 за запуск (`FLOOD_MAX`).
-- ✈️ Низкие самолёты (OpenSky Network, открытый API без регистрации): workflow `planes` раз в день по часу (утром
-  или вечером через день) снимает небо над Большим Лиссабоном каждые 20 с (~180 из ~400 бесплатных запросов) и хранит самолёты
-  ниже 1200 м 14 дней. Для каждой квартиры с точным адресом: сколько раз в час трек проходил ниже 1 км не дальше
-  1 км от дома и самый низкий пролёт; показывается после 3 часов наблюдений. Готовых карт шума нет (карта EEA
-  пуста для Лиссабона, открытые данные мэрии закрыты защитой от ботов, у ANA только PDF).
-
-### Вариант B: launchd на Mac
-```bash
-./scripts/launchd/install.sh                          # 07:45, 13:45 и 19:45 по времени Mac
-sudo pmset repeat wakeorpoweron MTWRFSU 07:40:00      # будить Mac (нужно питание для ноутбука)
-launchctl kickstart -k gui/$(id -u)/com.hata.monitor  # запустить сейчас
 ```
-Если Mac спал в 07:45, launchd запустит задачу сразу после пробуждения.
-**Остановить:** `./scripts/launchd/uninstall.sh` (и `sudo pmset repeat cancel`).
+adapters (Imovirtual, Casa Sapo, Trovit, Idealista API, e-mail alerts)
+   │  polite HTTP: own User-Agent, robots.txt, 6–10 s between requests per site, cache
+   ▼
+SQLite (data/hata.sqlite) ─► cross-portal dedupe ─► criteria filter ─► drive time (OSRM or Google Routes)
+   ▼
+digest: facts from code + a plus/minus line ─► Telegram
+   ▼
+catalogue ─► Cloudflare Worker (KV) ─► buttons, swipe app, Excel export
+```
 
-## Диагностика
+- **Schedule.** Three digests a day, from 07:00, 13:00 and 19:00 Lisbon time. GitHub starts scheduled
+  runs late or skips them, so the workflow fires every hour: the first run in a slot does the digest, the
+  others exit in seconds. The morning digest always reports; the other two only when there is news.
+- **State.** One SQLite file, kept in the Actions cache between runs.
+- **Sources.** Imovirtual is the main one. From GitHub's datacentre addresses Casa Sapo and Trovit answer
+  401/429, so they are only queried when you run the monitor at home. Portals behind bot protection are
+  never scraped; their listings arrive through their own alert e-mails instead. The
+  [Russian README](README.ru.md#источники)
+  has the full table of what was probed.
+- **Code map.** `src/adapters/` one file per source · `src/filter.ts` criteria · `src/dedupe.ts`
+  duplicates · `src/geo.ts` geocoding and routing · `src/score.ts` rating · `src/costs.ts` taxes ·
+  `src/telegram.ts` posts · `worker/` the Cloudflare Worker and the swipe app · `tests/` Playwright Test
+  as a unit runner.
 
-| Симптом | Что делать |
+## Troubleshooting
+
+| Symptom | What to do |
 |---|---|
-| В дайджесте «Источники с ошибками: X (blocked: HTTP 429/403)» | Сайт ограничил доступ. Мы **не обходим** защиту: источник пропускается до следующего дня. Если блокировка постоянная, отключите адаптер в `src/adapters/index.ts` |
-| `__NEXT_DATA__ not found` | Сайт поменял вёрстку. Запустите `npm run fixtures:capture && npm test` и поправьте адаптер |
-| Нет времени до школы | Проверьте доступ к `router.project-osrm.org` (и `nominatim.openstreetmap.org` для адресов без координат) |
-| Время в пути кажется заниженным или завышенным | Подберите `MORNING_TRAFFIC_FACTOR` (по умолчанию 1.5) или добавьте `GOOGLE_MAPS_API_KEY` (Routes API, учитывает пробки) |
-| `Telegram API error 400: chat not found` | Сначала напишите боту любое сообщение, потом заново узнайте chat_id через `getUpdates` |
-| `Telegram API error 401` | Неверный токен бота |
-| Ничего не пришло утром (Actions) | Actions → daily-digest → последний запуск → логи (также артефакт `logs`) |
-| Ничего не пришло утром (Mac) | `tail -50 logs/launchd.out.log`, `launchctl print gui/$(id -u)/com.hata.monitor` |
-| Хочу начать с чистого листа | Удалите `data/hata.sqlite` (в Actions: Actions → Caches → удалить `hata-state-*`) |
+| Nothing arrives | Actions → daily-digest → the latest run → logs. In a fork, check that workflows are enabled |
+| "Источники с ошибками: X (blocked: HTTP 429/403)" in the digest | The site limited access. It is skipped until the next run; nothing is worked around |
+| `Telegram API error 400: chat not found` | Press Start in your bot, then read the chat id again |
+| `settings: criteria.maxPrice: …` in the log | `HATA_CONFIG` is not valid: compare it with the example file |
+| No driving time | `router.project-osrm.org` and `nominatim.openstreetmap.org` must be reachable, or add a Google key |
+| Start from scratch | Delete `data/hata.sqlite` (on GitHub: Actions → Caches → delete `hata-state-*`) |
 
-## Настройка критериев
+## Contributing
 
-`src/config.ts`: бюджет, санузлы, районы (`areas`), предельное время в пути (`hardCommuteMin`, по
-умолчанию 35 мин; дольше 20 мин помечается минусом), минимальная площадь (`minAreaM2`, 90 м²), коэффициент пробок.
+Issues and pull requests are welcome: a new source adapter, a translation, another region. Before a pull
+request run `npx tsc -p .` and `npx playwright test`. New sources must follow the rules above: public
+pages or official APIs, no login, robots.txt, rate limits, and "blocked" means skipped.
 
-## Правила, которые соблюдает код
+## License and disclaimer
 
-Только публичные страницы, без логина. Понятный User-Agent со ссылкой на репозиторий, проверка
-robots.txt, не больше одного запроса в 6–10 секунд на сайт, кэш. При 403/429/captcha источник
-пропускается, никаких прокси, решения капчи, подмены отпечатков и stealth-плагинов.
+[MIT](LICENSE). This project is not affiliated with any property portal. Follow each site's terms and
+your local law. Tax and mortgage figures are estimates, not advice.

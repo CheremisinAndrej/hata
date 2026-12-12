@@ -1,8 +1,8 @@
+import { config } from '../config.ts';
 import type { Adapter, Http, RawListing } from '../types.ts';
 import { bedroomsFromT, factsFromText, nextData } from './text.ts';
 
 const BASE = 'https://www.custojusto.pt';
-const AREAS = ['amadora', 'oeiras', 'sintra'];
 
 interface ListItem {
   listID: string; title: string; body?: string; type: string; price: number | null; url: string;
@@ -14,7 +14,7 @@ export const custojusto: Adapter = {
   name: 'CustoJusto',
   maxPages: 3, // 40 ads per page, newest first; no server-side T3 filter, so we filter here
 
-  searchUrls: () => AREAS.map((a) => `${BASE}/lisboa/${a}/imobiliario/apartamentos-venda`),
+  searchUrls: () => config.searches.custojusto.map((a) => `${BASE}/${a}/imobiliario/apartamentos-venda`),
 
   nextPageUrl(_body, url, pageNo) {
     const u = new URL(url);
