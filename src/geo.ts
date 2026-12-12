@@ -58,9 +58,15 @@ export async function geocode(store: Store, query: string): Promise<Point | null
     if (/^HTTP (403|429)\b/.test(msg)) {
       nominatimBlocked = true;
       log.warn(`nominatim: blocked (${msg.slice(0, 8)}), no more geocoding in this run`);
-    } else log.warn(`geocode failed for "${query}": ${msg}`);
+    } else log.warn(`geocode failed for one address: ${msg}`); // the address itself stays out of the (public) log
     return undefined;
   }
+}
+
+/** The destination as far as it is known without asking anyone: the settings, else an earlier geocoding of its address. */
+export function destKnown(store: Store): Point | null {
+  const d = config.destination;
+  return d.lat !== null && d.lon !== null ? { lat: d.lat, lon: d.lon } : store.kvGet<Point | null>(`geo:${d.address.toLowerCase()}`) ?? null;
 }
 
 export async function destPoint(store: Store): Promise<Point | null> {

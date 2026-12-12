@@ -21,7 +21,6 @@
   "searches": {
     "imovirtual": ["lisboa/lisboa", "lisboa/amadora", "lisboa/oeiras", "lisboa/odivelas"],
     "casasapo": ["lisboa", "amadora", "oeiras", "odivelas"],
-    "custojusto": ["lisboa/amadora", "lisboa/oeiras"],
     "trovit": ["/t2-municipio-amadora", "/t2-municipio-oeiras", "/t2-municipio-odivelas"]
   },
   "morningTrafficFactor": 1.5,

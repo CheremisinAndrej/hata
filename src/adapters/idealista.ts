@@ -80,7 +80,7 @@ export const idealista: Adapter = {
     const t = await token(process.env.IDEALISTA_API_KEY!, process.env.IDEALISTA_API_SECRET!);
     const params = new URLSearchParams({
       operation: 'sale', propertyType: 'homes', center: `${dest.lat},${dest.lon}`, distance: String(RADIUS_M),
-      maxPrice: String(config.criteria.maxPriceNegotiable), bedrooms: [...new Set([0, 1, 2].map((i) => Math.min(4, config.criteria.minBedrooms + i)))].join(','), // API: 4 means 4 or more
+      maxPrice: String(config.criteria.maxPriceNegotiable), bedrooms: [0, 1, 2, 3, 4].filter((n) => n >= Math.min(4, config.criteria.minBedrooms)).join(','), // API: 4 means 4 or more
       maxItems: '50', numPage: '1', order: 'publicationDate', sort: 'desc', language: 'pt',
     });
     const res = await fetch(`${API}/3.5/pt/search`, {

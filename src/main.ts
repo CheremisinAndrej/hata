@@ -309,7 +309,8 @@ async function main() {
   const posts = buildPosts(items, failed, `${today.split('-').reverse().join('.')} · ${label}`, hiddenManual);
 
   if (DRY) {
-    for (const p of posts) console.log('\n' + '─'.repeat(60) + (p.photo ? `\n[фото] ${p.photo}` : '') + '\n' + p.text.replace(/<a href="([^"]+)">([^<]+)<\/a>/g, '$2: $1').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+    for (const p of posts) console.log('\n' + '─'.repeat(60) + (p.photo ? `\n[фото] ${p.photo}` : '') + '\n' + p.text.replace(/<a href="[^"]*[?&]destination=[^"]*">([^<]+)<\/a>/g, '$1') // the route link holds your destination: not for a public log
+      .replace(/<a href="([^"]+)">([^<]+)<\/a>/g, '$2: $1').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
     console.log('\n' + '─'.repeat(60) + `\n[dry-run] ${posts.length} post(s), nothing sent, nothing marked as notified`);
     return;
   }

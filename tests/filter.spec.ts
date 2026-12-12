@@ -98,24 +98,61 @@ test('✅ all criteria: lift, garage, T3+, 2+ bathrooms, under 20 min; unknown c
 });
 
 test.describe('search settings', () => {
-  test('own settings override the example field by field; a bad value names its field', async () => {
-    const { loadSettings } = await import('../src/config.ts');
-    const s = loadSettings(JSON.stringify({ destination: { to: 'школы', lat: 1.5, lon: 2.5 }, criteria: { minBedrooms: 4 }, areas: ['Cascais'] }), 'no-such-file.json');
+  const load = async (own: unknown, onGithub = false) => (await import('../src/config.ts')).loadSettings(typeof own === 'string' ? own : JSON.stringify(own), 'no-such-file.json', onGithub);
+
+  test('own settings override the example field by field', async () => {
+    const s = await load({ destination: { to: 'школы', lat: 1.5, lon: 2.5 }, criteria: { minBedrooms: 4 }, areas: ['Cascais'] });
     expect(s.destination).toMatchObject({ to: 'школы', lat: 1.5, lon: 2.5 });
     expect(s.destination.name).toBeTruthy(); // from hata.config.example.json
     expect(s.criteria.minBedrooms).toBe(4);
     expect(s.criteria.maxPrice).toBeGreaterThan(0);
     expect(s.areas).toEqual(['Cascais']); // lists are replaced, not merged
-    expect(() => loadSettings(JSON.stringify({ criteria: { maxPrice: 'cheap' } }), 'no-such-file.json')).toThrow(/criteria\.maxPrice/);
   });
 
-  test('searches and the swipe app follow the settings', async () => {
+  test('an own address is never paired with the example\'s coordinates', async () => {
+    expect((await load({ destination: { address: 'Rua X 1, Porto' } })).destination).toMatchObject({ lat: null, lon: null });
+    expect((await load({ destination: { address: 'Rua X 1, Porto', lat: null, lon: null } })).destination.lat).toBeNull();
+    expect((await load({ destination: { address: 'Rua X 1, Porto', lat: 41.15, lon: -8.61 } })).destination.lat).toBe(41.15);
+  });
+
+  test('mistakes are errors that name the field and never quote the text', async () => {
+    await expect(load({ criteria: { maxPrice: 'cheap' } })).rejects.toThrow(/criteria\.maxPrice/);
+    await expect(load({ criteria: { maxprice: 900000 } })).rejects.toThrow(/criteria/); // misspelt field
+    await expect(load({ area: ['Porto'] })).rejects.toThrow(/settings/);
+    await expect(load({ criteria: { maxPrice: 500000 } })).rejects.toThrow(/maxPriceNegotiable/); // ceiling below the budget
+    await expect(load(['Porto'])).rejects.toThrow(/JSON object/);
+    const bad = await load('{"areas": ["Segredo",]}').catch((e: Error) => e.message);
+    expect(bad).toContain('HATA_CONFIG is not valid JSON');
+    expect(bad).not.toContain('Segredo');
+  });
+
+  test('on GitHub missing settings stop the run', async () => {
+    const { loadSettings } = await import('../src/config.ts');
+    expect(() => loadSettings('', 'no-such-file.json', true)).toThrow(/HATA_CONFIG repository secret/);
+    expect(loadSettings('', 'no-such-file.json', false).areas.length).toBeGreaterThan(0); // locally: the example
+  });
+
+  test('portal searches follow the settings (these are the owner\'s old searches)', async () => {
     const { typologies } = await import('../src/config.ts');
     const { imovirtual } = await import('../src/adapters/imovirtual.ts');
-    const { appMeta } = await import('../src/worker-sync.ts');
+    const { casasapo } = await import('../src/adapters/casasapo.ts');
+    const { trovit, municipalityOf } = await import('../src/adapters/trovit.ts');
     expect(typologies(3)).toEqual(['t3', 't4', 't5']);
+    expect(imovirtual.searchUrls()).toHaveLength(15);
     expect(imovirtual.searchUrls()[0]).toContain('/apartamento,t3/lisboa/amadora?priceMax=430000&');
-    expect(appMeta()).toEqual({ n: 'Test School', to: 'школы', e: '🏫', g: [38.74, -9.22],
+    const sapo = casasapo.searchUrls();
+    expect(sapo).toHaveLength(20);
+    expect(sapo[0]).toContain('/comprar-apartamentos/t3/amadora/');
+    expect(sapo.at(-1)).toContain('/t6-ou-superior/odivelas/');
+    expect(trovit.searchUrls().map(municipalityOf)).toEqual(['Amadora', 'Oeiras', 'Sintra', 'Odivelas', 'Lisboa', 'Amadora', 'Oeiras', 'Sintra']);
+    expect(municipalityOf('https://casa.trovit.pt/t3-benfica-lisboa/2')).toBe('Lisboa'); // the parish page belongs to Lisboa
+    expect(municipalityOf('https://casa.trovit.pt/t2-municipio-vila-nova-de-gaia')).toBe('Vila Nova De Gaia');
+  });
+
+  test('the swipe app gets the destination and the ✅ rule in words', async () => {
+    const { appMeta } = await import('../src/worker-sync.ts');
+    expect(appMeta({ lat: 38.74, lon: -9.22 })).toEqual({ n: 'Test School', to: 'школы', e: '🏫', g: [38.74, -9.22],
       ok: 'лифт · гараж · T3 и больше · от 2 санузлов · до школы меньше 20 мин' });
+    expect(appMeta(null).g).toBeNull(); // address not geocoded yet: no pin, the rest still shown
   });
 });

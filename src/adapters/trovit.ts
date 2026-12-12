@@ -1,4 +1,4 @@
-import { config, norm } from '../config.ts';
+import { config } from '../config.ts';
 import * as cheerio from 'cheerio';
 import type { Adapter, RawListing } from '../types.ts';
 import { bedroomsFromT, factsFromText } from './text.ts';
@@ -20,6 +20,13 @@ const num = (s: string | undefined) => {
   const n = Number((s ?? '').replace(/[^\d,]/g, '').replace(',', '.'));
   return Number.isFinite(n) && n > 0 ? n : null;
 };
+
+/** The search page is per municipality: "/t3-municipio-amadora" → Amadora, "/t3-benfica-lisboa/2" → Lisboa. */
+export function municipalityOf(pageUrl: string): string | null {
+  const path = new URL(pageUrl).pathname.replace(/\/\d*$/, '');
+  const slug = path.match(/municipio-([a-z-]+)$/)?.[1] ?? path.match(/-([a-z]+)$/)?.[1];
+  return slug ? slug.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') : null;
+}
 
 export const trovit: Adapter = {
   id: 'trovit',
@@ -69,7 +76,7 @@ export const trovit: Adapter = {
         elevator: facts.elevator,
         condition: facts.condition,
         neighborhood: place ? place.replace(/\b\w/g, (c) => c.toUpperCase()) : null,
-        municipality: config.areas.find((ar) => norm(pageUrl).includes(norm(ar))) ?? null, // the search page is per municipality
+        municipality: municipalityOf(pageUrl),
         address: null,
         lat: null,
         lon: null,

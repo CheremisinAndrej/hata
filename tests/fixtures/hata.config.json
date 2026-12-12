@@ -9,7 +9,6 @@
   "searches": {
     "imovirtual": ["lisboa/amadora", "lisboa/oeiras", "lisboa/sintra", "lisboa/lisboa", "lisboa/odivelas"],
     "casasapo": ["amadora", "oeiras", "sintra", "lisboa", "odivelas"],
-    "custojusto": ["lisboa/amadora", "lisboa/oeiras", "lisboa/sintra"],
     "trovit": ["/t3-municipio-amadora", "/t3-municipio-oeiras", "/t3-municipio-sintra", "/t3-municipio-odivelas", "/t3-benfica-lisboa", "/t4-municipio-amadora", "/t4-municipio-oeiras", "/t4-municipio-sintra"]
   },
   "imtJovem": true,

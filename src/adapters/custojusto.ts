@@ -14,7 +14,7 @@ export const custojusto: Adapter = {
   name: 'CustoJusto',
   maxPages: 3, // 40 ads per page, newest first; no server-side T3 filter, so we filter here
 
-  searchUrls: () => config.searches.custojusto.map((a) => `${BASE}/${a}/imobiliario/apartamentos-venda`),
+  searchUrls: () => config.searches.imovirtual.map((a) => `${BASE}/${a}/imobiliario/apartamentos-venda`),
 
   nextPageUrl(_body, url, pageNo) {
     const u = new URL(url);
