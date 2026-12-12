@@ -26,7 +26,7 @@ export const imovirtual: Adapter = {
   name: 'Imovirtual',
   maxPages: 6,
 
-  searchUrls: () => typologies(3).flatMap((t) => config.searches.imovirtual.map((a) => `${BASE}/pt/resultados/comprar/apartamento,${t}/${a}?priceMax=${config.criteria.maxPriceNegotiable}&by=LATEST&direction=DESC&limit=72`)),
+  searchUrls: () => typologies(3).flatMap((t) => config.searches.imovirtual.map((a) => `${BASE}/pt/resultados/comprar/apartamento,${t}/${a}?priceMax=${config.criteria.maxPriceNegotiable}${config.criteria.minPrice ? `&priceMin=${config.criteria.minPrice}` : ''}&by=LATEST&direction=DESC&limit=72`)),
 
   nextPageUrl(body, url, pageNo) {
     const p = nextData(body).props?.pageProps?.data?.searchAds?.pagination;
