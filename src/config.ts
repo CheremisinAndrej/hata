@@ -27,6 +27,7 @@ const Settings = z.strictObject({ // strict: a misspelt field is an error, not a
     minBathrooms: z.number().int().min(0),
     minAreaM2: z.number().min(0),
     requireGarage: z.boolean(),
+    minPrice: z.number().min(0).default(0), // cheaper flats are skipped (0 = no lower limit)
     maxPrice: z.number().positive(),
     maxPriceNegotiable: z.number().positive(), // up to here a flat is shown as "needs negotiation"
     preferredCommuteMin: z.number().positive(),
