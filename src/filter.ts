@@ -36,6 +36,7 @@ export function classify(l: Listing): Classified {
   let negotiate = false;
   if (l.price === null) unknown.push('цена');
   else if (l.price > c.maxPriceNegotiable) reject.push(`price ${l.price}`);
+  else if (l.price < c.minPrice) reject.push(`price ${l.price} below ${c.minPrice}`);
   else if (l.price > c.maxPrice) negotiate = true;
 
   if (l.commute_min !== null && l.commute_min > c.hardCommuteMin) reject.push(`commute ${Math.round(l.commute_min)} min`);
@@ -48,7 +49,7 @@ export function classify(l: Listing): Classified {
 /** Cheap pre-filter before spending requests on detail pages. */
 export function worthEnriching(l: { price: number | null; bedrooms: number | null; area_m2: number | null }) {
   const c = config.criteria;
-  return (l.price === null || l.price <= c.maxPriceNegotiable) && (l.bedrooms === null || l.bedrooms >= c.minBedrooms)
+  return (l.price === null || (l.price <= c.maxPriceNegotiable && l.price >= c.minPrice)) && (l.bedrooms === null || l.bedrooms >= c.minBedrooms)
     && (l.area_m2 === null || l.area_m2 >= c.minAreaM2);
 }
 
