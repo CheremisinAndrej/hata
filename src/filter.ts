@@ -29,7 +29,7 @@ export function classify(l: Listing): Classified {
   else if (l.bathrooms < c.minBathrooms) reject.push(`${l.bathrooms} bathroom(s)`);
 
   if (c.requireGarage) {
-    if (l.garage === null) unknown.push('гараж');
+    if (l.garage === null) (c.rejectUnknownGarage ? reject : unknown).push(c.rejectUnknownGarage ? 'garage unknown' : 'гараж');
     else if (!l.garage) reject.push('no garage');
   }
 
