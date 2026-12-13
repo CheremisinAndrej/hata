@@ -1,3 +1,4 @@
+# Fork CheremisinAndrej/hata: comment added to register the schedule in this fork (2026-12-13).
 name: daily-digest
 # Three digests a day, from 07:00, 13:00 and 19:00 Lisbon time. GitHub starts scheduled runs late (often hours)
 # or skips them, so there is a trigger every hour: the first run in each slot does the digest, later ones in the
