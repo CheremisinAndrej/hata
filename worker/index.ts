@@ -16,7 +16,7 @@ export interface KV {
 }
 // MAPS_EMBED_KEY: optional Google Maps Embed API key (a browser key, restricted to this worker's address) for
 // Street View inside the app; without it "walk around" opens Google Maps.
-export interface Env { KV: KV; TELEGRAM_BOT_TOKEN: string; TELEGRAM_CHAT_ID: string; APP_URL?: string; MAPS_EMBED_KEY?: string }
+export interface Env { KV: KV; TELEGRAM_BOT_TOKEN: string; TELEGRAM_CHAT_ID: string; APP_URL?: string; MAPS_EMBED_KEY?: string; GH_DISPATCH_TOKEN?: string; GH_REPO?: string }
 
 /**
  * One flat as pushed by the monitor (key 'catalogue', small: no photos): place, url, price, area, commute,
@@ -493,4 +493,24 @@ export default {
     if (path.startsWith('/api/') && req.method === 'POST') return appApi(req, env, path);
     return new Response('hata bot');
   },
+  // Cron (wrangler.toml [triggers]): GitHub often skips scheduled runs in forks, so the worker starts the
+  // daily-digest workflow itself. Same slot logic as the GitHub schedule; needs GH_DISPATCH_TOKEN and GH_REPO.
+  async scheduled(_event: unknown, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<void> {
+    if (!env.GH_DISPATCH_TOKEN || !env.GH_REPO) return;
+    ctx.waitUntil(dispatchDigest(env));
+  },
 };
+
+/** Starts daily-digest on GitHub like its own hourly schedule does (no --force: the slot logic decides). */
+export async function dispatchDigest(env: Env, fetchFn: typeof fetch = fetch): Promise<boolean> {
+  const res = await fetchFn(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/daily.yml/dispatches`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'hata-bot', 'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ ref: 'main', inputs: { args: '--lisbon-hours=7,13,19' } }),
+  });
+  if (!res.ok) console.error(`daily-digest dispatch failed: ${res.status} ${await res.text()}`);
+  return res.ok;
+}
