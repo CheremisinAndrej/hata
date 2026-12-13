@@ -17,6 +17,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }} # optional: lets the worker start daily-digest on time
       WRANGLER_SEND_METRICS: "false"
       CF_API: https://api.cloudflare.com/client/v4/accounts/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
@@ -69,9 +70,10 @@ jobs:
         run: |
           extra=()
           [ -n "$MAPS_EMBED_KEY" ] && extra=(--var "MAPS_EMBED_KEY:$MAPS_EMBED_KEY")
-          npx --yes wrangler@4 deploy --var "APP_URL:$URL" "${extra[@]}"
+          npx --yes wrangler@4 deploy --var "APP_URL:$URL" --var "GH_REPO:${{ github.repository }}" "${extra[@]}"
           printf '%s' "$TELEGRAM_BOT_TOKEN" | npx --yes wrangler@4 secret put TELEGRAM_BOT_TOKEN
           printf '%s' "$TELEGRAM_CHAT_ID" | npx --yes wrangler@4 secret put TELEGRAM_CHAT_ID
+          if [ -n "$GH_DISPATCH_TOKEN" ]; then printf '%s' "$GH_DISPATCH_TOKEN" | npx --yes wrangler@4 secret put GH_DISPATCH_TOKEN; fi
       - name: Connect the bot
         if: steps.check.outputs.skip != '1'
         env:
