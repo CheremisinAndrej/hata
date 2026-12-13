@@ -1,3 +1,4 @@
+# Fork CheremisinAndrej/hata: comment added to register the schedule in this fork (2026-12-13).
 name: planes
 # Samples low aircraft over Greater Lisbon (OpenSky Network, anonymous API) every 20 s for an hour once a day
 # (~180 of the ~400 daily anonymous requests), mornings and evenings on alternate days (UTC; Lisbon is +0/+1).
