@@ -1,3 +1,4 @@
+# Fork CheremisinAndrej/hata: comment added to register the schedule in this fork (2026-12-13).
 name: telegram-buttons
 # Copies 👍/👎 presses into the database. With the Cloudflare bot worker the buttons are answered there
 # instantly and this only syncs (the digest job syncs too); without it, this job polls Telegram.
