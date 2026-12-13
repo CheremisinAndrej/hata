@@ -7,3 +7,7 @@ workers_dev = true
 [[kv_namespaces]]
 binding = "KV"
 id = "__KV_ID__"
+
+# GitHub skips scheduled runs in forks: the worker starts daily-digest every hour instead (UTC, same as daily.yml).
+[triggers]
+crons = ["5 5-22 * * *"]
